@@ -370,9 +370,11 @@
     const combo = Math.max(0, r.maxCombo || 0);
     const relics = Math.max(0, r.relicCount || 0);
     const turns = Math.max(1, r.turns || 1);
+    const diff = Math.max(0, Math.min(2, r.difficulty || 0));
+    const diffMult = diff === 2 ? 1.55 : (diff === 1 ? 1.25 : 1.0);
     const base = (cleared ? 10000 : 0) + act * 1200 + floor * 120 + kills * 25 + combo * 60 + relics * 80;
     const speedBonus = cleared ? Math.max(0, 2200 - turns * 32) : 0;
-    return Math.max(100, Math.round(base + speedBonus));
+    return Math.max(100, Math.round((base + speedBonus) * diffMult));
   }
 
   // === ACCOUNT MANAGER ===
@@ -578,7 +580,7 @@
         code,
         cloudSecret: randomHex(16),
         username: check.clean,
-        avatarShip: ['aegis', 'helios', 'bastion'].includes(avatarShip) ? avatarShip : 'aegis',
+        avatarShip: ['aegis', 'helios', 'bastion', 'spectre', 'nexus'].includes(avatarShip) ? avatarShip : 'aegis',
         motto: String(motto || '').trim().slice(0, 32) || '星辰大海，牌阵为锋',
         passSalt: pass ? salt : '',
         passHash: pass ? hashPassword(pass, salt) : '',
@@ -610,7 +612,7 @@
 
       acc.username = check.clean;
       acc.isGuest = false;
-      if (avatarShip && ['aegis', 'helios', 'bastion'].includes(avatarShip)) acc.avatarShip = avatarShip;
+      if (avatarShip && ['aegis', 'helios', 'bastion', 'spectre', 'nexus'].includes(avatarShip)) acc.avatarShip = avatarShip;
       if (typeof motto === 'string' && motto.trim()) acc.motto = motto.trim().slice(0, 32);
       if (pass) {
         acc.passSalt = randomHex(8);
@@ -636,7 +638,7 @@
         });
         this._saveLeaderboard();
       }
-      if (avatarShip && ['aegis', 'helios', 'bastion'].includes(avatarShip)) {
+      if (avatarShip && ['aegis', 'helios', 'bastion', 'spectre', 'nexus'].includes(avatarShip)) {
         acc.avatarShip = avatarShip;
       }
       if (typeof motto === 'string') {
@@ -754,6 +756,7 @@
       const kills = Math.max(0, run.kills || 0);
       const deckSize = (run.deck || []).length;
       const relicCount = (run.relics || []).length;
+      const difficulty = Math.max(0, Math.min(2, run.difficulty || 0));
 
       if (victory) {
         acc.stats.wins = (acc.stats.wins || 0);
@@ -791,7 +794,7 @@
       if (maxCombo >= 6) unlock('combo_master');
       if (relicCount >= 8) unlock('relic_hoarder');
 
-      const score = computeRunScore({ cleared: victory, actReached, floorReached, kills, maxCombo, relicCount, turns });
+      const score = computeRunScore({ cleared: victory, actReached, floorReached, kills, maxCombo, relicCount, turns, difficulty });
       const entry = {
         id: 'run_' + randomHex(6),
         uid: acc.uid,
@@ -801,6 +804,7 @@
         shipId: run.ship ? run.ship.id : acc.avatarShip,
         rankTitle: newRank.title,
         cleared: !!victory,
+        difficulty,
         actReached,
         floorReached,
         turns,
@@ -896,7 +900,7 @@
           code,
           cloudSecret: inc.cloudSecret || (existing && existing.cloudSecret) || randomHex(16),
           username: String(inc.username).slice(0, 14),
-          avatarShip: ['aegis', 'helios', 'bastion'].includes(inc.avatarShip) ? inc.avatarShip : 'aegis',
+          avatarShip: ['aegis', 'helios', 'bastion', 'spectre', 'nexus'].includes(inc.avatarShip) ? inc.avatarShip : 'aegis',
           motto: String(inc.motto || '星辰大海，牌阵为锋').slice(0, 32),
           passSalt: inc.passSalt || '',
           passHash: inc.passHash || '',
@@ -961,6 +965,7 @@
         k: entry.kills || 0,
         d: entry.deckSize || 12,
         r: entry.relicCount || 1,
+        df: entry.difficulty || 0,
         ts: entry.createdAt || Date.now()
       };
       const b64 = toBase64Url(JSON.stringify(compact));
@@ -999,8 +1004,8 @@
           uid,
           code: uidToCode(uid),
           username: String(p.n).slice(0, 14),
-          avatarShip: ['aegis', 'helios', 'bastion'].includes(p.s) ? p.s : 'aegis',
-          shipId: ['aegis', 'helios', 'bastion'].includes(p.s) ? p.s : 'aegis',
+          avatarShip: ['aegis', 'helios', 'bastion', 'spectre', 'nexus'].includes(p.s) ? p.s : 'aegis',
+          shipId: ['aegis', 'helios', 'bastion', 'spectre', 'nexus'].includes(p.s) ? p.s : 'aegis',
           rankTitle: String(p.rt || '星际指挥官').slice(0, 12),
           cleared: !!p.c,
           actReached: Math.max(1, Math.min(4, parseInt(p.a, 10) || 1)),
@@ -1010,6 +1015,7 @@
           kills: Math.max(0, parseInt(p.k, 10) || 0),
           deckSize: Math.max(1, parseInt(p.d, 10) || 12),
           relicCount: Math.max(0, parseInt(p.r, 10) || 1),
+          difficulty: Math.max(0, Math.min(2, parseInt(p.df, 10) || 0)),
           source: (this.getActiveAccount() && this.getActiveAccount().uid === uid) ? 'self' : 'friend',
           createdAt: p.ts || Date.now()
         };

@@ -255,6 +255,72 @@
       <line x1="10" y1="50" x2="108" y2="44" stroke="#e879f9" stroke-width="5.5"/>
       <line x1="10" y1="66" x2="108" y2="50" stroke="#38bdf8" stroke-width="4.5"/>
       <circle cx="104" cy="42" r="14" fill="#fff" opacity="0.8"/>
+    </g>`,
+    mark: `<g fill="none" stroke-linecap="round">
+      <circle cx="60" cy="42" r="24" stroke="#e879f9" stroke-width="2.4"/>
+      <circle cx="60" cy="42" r="12" stroke="#f43f5e" stroke-width="2.2" stroke-dasharray="4 3"/>
+      <path d="M60 8 V24 M60 60 V76 M26 42 H42 M78 42 H94" stroke="#f5d0fe" stroke-width="2.8"/>
+      <circle cx="60" cy="42" r="4" fill="#fff"/>
+    </g>`,
+    viper: `<g fill="none" stroke-linecap="round">
+      <line x1="14" y1="22" x2="96" y2="26" stroke="#e879f9" stroke-width="3.2"/>
+      <line x1="20" y1="42" x2="106" y2="42" stroke="#f43f5e" stroke-width="4.2"/>
+      <line x1="14" y1="62" x2="96" y2="58" stroke="#c084fc" stroke-width="3.2"/>
+      <polygon points="108,42 94,35 97,42 94,49" fill="#fff"/>
+    </g>`,
+    reap: `<g fill="none" stroke-linecap="round">
+      <path d="M22 66 Q44 10 102 18 Q68 38 42 70" fill="rgba(244,63,94,0.34)" stroke="#f43f5e" stroke-width="3"/>
+      <path d="M26 64 Q48 16 98 20" stroke="#fff" stroke-width="2"/>
+    </g>`,
+    clone: `<g stroke-linejoin="round">
+      <polygon points="34,42 52,22 52,62" fill="rgba(168,85,247,0.22)" stroke="#a855f7" stroke-width="2"/>
+      <polygon points="56,42 78,18 78,66" fill="rgba(232,121,249,0.38)" stroke="#e879f9" stroke-width="2.6"/>
+      <polygon points="82,42 98,26 98,58" fill="rgba(244,63,94,0.25)" stroke="#fb7185" stroke-width="2"/>
+    </g>`,
+    cuts: `<g fill="none" stroke-linecap="round">
+      <path d="M14 20 L102 64" stroke="#e879f9" stroke-width="3.4"/>
+      <path d="M16 64 L104 18" stroke="#f43f5e" stroke-width="3.8"/>
+      <path d="M28 12 L88 72" stroke="#f5d0fe" stroke-width="2.4"/>
+      <path d="M12 42 L108 42" stroke="#fde047" stroke-width="2.8"/>
+      <circle cx="60" cy="42" r="10" fill="#fff" opacity="0.65"/>
+    </g>`,
+    wingman: `<g stroke-linejoin="round">
+      <polygon points="60,12 74,30 60,38 46,30" fill="rgba(52,211,153,0.42)" stroke="#34d399" stroke-width="2.4"/>
+      <polygon points="28,44 42,56 28,66 16,56" fill="rgba(250,204,21,0.32)" stroke="#facc15" stroke-width="2"/>
+      <polygon points="92,44 104,56 92,66 78,56" fill="rgba(250,204,21,0.32)" stroke="#facc15" stroke-width="2"/>
+      <line x1="60" y1="38" x2="28" y2="56" stroke="#6ee7b7" stroke-width="1.4" stroke-dasharray="3 3"/>
+      <line x1="60" y1="38" x2="92" y2="56" stroke="#6ee7b7" stroke-width="1.4" stroke-dasharray="3 3"/>
+    </g>`,
+    psi: `<g fill="none" stroke-linecap="round">
+      <ellipse cx="60" cy="42" rx="34" ry="14" stroke="#34d399" stroke-width="2.4" transform="rotate(-20 60 42)"/>
+      <ellipse cx="60" cy="42" rx="34" ry="14" stroke="#facc15" stroke-width="2.2" transform="rotate(20 60 42)"/>
+      <circle cx="60" cy="42" r="10" fill="rgba(52,211,153,0.5)" stroke="#fff" stroke-width="2"/>
+    </g>`,
+    volley: `<g fill="none" stroke-linecap="round">
+      <line x1="20" y1="18" x2="100" y2="38" stroke="#34d399" stroke-width="3.6"/>
+      <line x1="16" y1="42" x2="104" y2="42" stroke="#facc15" stroke-width="4.4"/>
+      <line x1="20" y1="66" x2="100" y2="46" stroke="#34d399" stroke-width="3.6"/>
+      <circle cx="100" cy="42" r="12" fill="#6ee7b7" opacity="0.5"/>
+    </g>`,
+    citadel: `<g stroke-linejoin="round">
+      <polygon points="60,8 96,22 92,64 60,76 28,64 24,22" fill="rgba(45,212,191,0.28)" stroke="#2dd4bf" stroke-width="3"/>
+      <polygon points="60,18 82,28 80,56 60,65 40,56 38,28" fill="rgba(56,189,248,0.28)" stroke="#bae6fd" stroke-width="2"/>
+      <rect x="54" y="34" width="12" height="16" rx="2" fill="#fff"/>
+    </g>`,
+    corona: `<g fill="none" stroke-linecap="round">
+      <circle cx="60" cy="42" r="22" fill="rgba(251,146,60,0.4)" stroke="#fde047" stroke-width="3"/>
+      <path d="M60 6 V16 M60 68 V78 M24 42 H34 M86 42 H96 M34 16 L41 23 M79 61 L86 68 M86 16 L79 23 M41 61 L34 68" stroke="#f43f5e" stroke-width="3.2"/>
+    </g>`,
+    magma: `<g fill="none" stroke-linecap="round">
+      <path d="M18 18 Q48 48 98 66" stroke="#fb923c" stroke-width="8" opacity="0.5"/>
+      <path d="M18 18 Q48 48 98 66" stroke="#fde047" stroke-width="3.2"/>
+      <circle cx="38" cy="36" r="7" fill="#f43f5e"/>
+      <circle cx="68" cy="52" r="9" fill="#fb923c"/>
+      <circle cx="96" cy="64" r="6" fill="#fef08a"/>
+    </g>`,
+    ambush: `<g fill="none" stroke-linecap="round">
+      <polygon points="20,42 98,18 76,42 98,66" fill="rgba(56,189,248,0.28)" stroke="#7dd3fc" stroke-width="2.4"/>
+      <line x1="12" y1="42" x2="72" y2="42" stroke="#fde047" stroke-width="3"/>
     </g>`
   };
 
@@ -281,7 +347,8 @@
     sync: `<circle cx="12" cy="16" r="6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="16" r="6" fill="none" stroke="currentColor" stroke-width="2"/>`,
     reactor: `<circle cx="16" cy="16" r="10" fill="none" stroke="currentColor" stroke-width="2.2"/><polygon points="17,6 11,17 16,17 15,26 21,15 16,15" fill="currentColor"/>`,
     astrolabe: `<circle cx="16" cy="16" r="10" fill="none" stroke="currentColor" stroke-width="1.8"/><ellipse cx="16" cy="16" rx="11" ry="4.5" fill="none" stroke="currentColor" stroke-width="1.8" transform="rotate(35 16 16)"/><circle cx="16" cy="16" r="3" fill="currentColor"/>`,
-    crown: `<polygon points="5,23 7,10 13,16 16,7 19,16 25,10 27,23" fill="currentColor" opacity="0.9"/>`
+    crown: `<polygon points="5,23 7,10 13,16 16,7 19,16 25,10 27,23" fill="currentColor" opacity="0.9"/>`,
+    drone: `<polygon points="16,5 25,16 16,23 7,16" fill="currentColor" opacity="0.35" stroke="currentColor" stroke-width="2"/><circle cx="16" cy="15" r="3" fill="currentColor"/>`
   };
 
   function cardSvg(artKey, type = 'attack') {

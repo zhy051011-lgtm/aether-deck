@@ -89,8 +89,13 @@
         const ship = AD.Data.SHIPS.find(s => s.id === data.run.shipId) || AD.Data.SHIPS[0];
         const act = data.run.act || 1;
         const actInfo = AD.Data.ACTS[act] || AD.Data.ACTS[1];
+        const diff = (AD.Data.DIFFICULTIES && AD.Data.DIFFICULTIES[data.run.difficulty || 0]) || AD.Data.DIFFICULTIES[0];
         return {
           ship,
+          difficulty: diff.id,
+          diffShort: diff.short,
+          diffTag: diff.tag,
+          diffColor: diff.color,
           hp: data.run.hp,
           maxHp: data.run.maxHp,
           credits: data.run.credits,
@@ -130,6 +135,7 @@
           screen: this.screen,
           run: {
             shipId: r.ship.id,
+            difficulty: r.difficulty || 0,
             act: r.act || 1,
             totalActs: r.totalActs || 4,
             actFloor: r.actFloor || 0,
@@ -171,6 +177,7 @@
             discardPile: c.discardPile.map(x => ({ uid: x.uid, id: x.id, upgraded: !!x.upgraded })),
             exhaustPile: c.exhaustPile.map(x => ({ uid: x.uid, id: x.id, upgraded: !!x.upgraded })),
             turn: c.turn,
+            skillCooldown: c.skillCooldown || 0,
             cardsPlayedThisTurn: c.cardsPlayedThisTurn,
             resonanceTriggeredThisTurn: c.resonanceTriggeredThisTurn,
             quantumCapUsedThisTurn: c.quantumCapUsedThisTurn,
@@ -251,6 +258,7 @@
         const actInfo = AD.Data.ACTS[act] || AD.Data.ACTS[1];
         this.run = {
           ship,
+          difficulty: r.difficulty || 0,
           act,
           totalActs: 4,
           actFloor: r.actFloor != null ? r.actFloor : (r.floor || 0),
@@ -298,6 +306,7 @@
             discardPile: cs.discardPile || [],
             exhaustPile: cs.exhaustPile || [],
             turn: cs.turn || 1,
+            skillCooldown: cs.skillCooldown || 0,
             cardsPlayedThisTurn: cs.cardsPlayedThisTurn || 0,
             resonanceTriggeredThisTurn: !!cs.resonanceTriggeredThisTurn,
             quantumCapUsedThisTurn: !!cs.quantumCapUsedThisTurn,
@@ -392,20 +401,29 @@
       return !!(this.run && this.run.relics.includes(relicId));
     }
 
-    startNewRun(shipId) {
+    getDifficultyDef() {
+      const idx = (this.run && this.run.difficulty != null) ? this.run.difficulty : 0;
+      return (AD.Data.DIFFICULTIES && AD.Data.DIFFICULTIES[idx]) || AD.Data.DIFFICULTIES[0];
+    }
+
+    startNewRun(shipId, difficulty = 0) {
       this.lastRunReport = null;
       const ship = AD.Data.SHIPS.find(s => s.id === shipId) || AD.Data.SHIPS[0];
+      const diffIdx = Math.max(0, Math.min(2, parseInt(difficulty, 10) || 0));
+      const diff = (AD.Data.DIFFICULTIES && AD.Data.DIFFICULTIES[diffIdx]) || AD.Data.DIFFICULTIES[0];
       const deck = ship.deck.map(id => AD.Data.createCard(id, false));
       const potions = [ship.starterPotion || null, null, null];
+      const startCredits = Math.max(20, (ship.credits != null ? ship.credits : 60) + (diff.startCreditsMod || 0));
       this.run = {
         ship,
+        difficulty: diffIdx,
         act: 1,
         totalActs: 4,
         actFloor: 0,
         actMaxFloors: 10,
         hp: ship.hp,
         maxHp: ship.hp,
-        credits: 60,
+        credits: startCredits,
         relics: [ship.relicId],
         potions,
         deck,
@@ -678,17 +696,26 @@
 
     _spawnEnemy(enemyId, layer = 0) {
       const def = AD.Data.ENEMIES[enemyId];
-      const hpBonus = (!def.boss && !def.elite && layer >= 4) ? Math.floor((layer - 3) * 5) : 0;
-      const maxHp = def.maxHp + hpBonus;
+      const diff = this.getDifficultyDef();
+      const hpBonus = (!def.boss && !def.elite && layer >= 4) ? Math.floor((layer - 3) * 6) : 0;
+      const maxHp = Math.round((def.maxHp + hpBonus) * (diff.hpMult || 1));
+      const startStatus = {};
+      let startBlock = 0;
+      if (diff.eliteBonus > 0 && (def.elite || def.boss)) {
+        startBlock = def.boss ? (12 * diff.eliteBonus) : (8 * diff.eliteBonus);
+        if (diff.eliteBonus >= 2) {
+          startStatus.strength = def.boss ? 2 : 1;
+        }
+      }
       return {
         uid: this._enemyUid++,
         id: enemyId,
         def,
         hp: maxHp,
         maxHp,
-        block: 0,
+        block: startBlock,
         phase2: false,
-        status: {},
+        status: startStatus,
         intent: null
       };
     }
@@ -716,6 +743,7 @@
         discardPile: [],
         exhaustPile: [],
         turn: 0,
+        skillCooldown: 0,
         cardsPlayedThisTurn: 0,
         resonanceTriggeredThisTurn: false,
         quantumCapUsedThisTurn: false,
@@ -735,8 +763,16 @@
         this.combat.player.status.retainShield = 10;
       }
       if (this.hasRelic('thermal_reactor')) {
-        enemies.forEach(e => { e.status.burn = (e.status.burn || 0) + 4; });
-        this.pushLog('遗物', '炽热反应堆激活：全体敌舰 +4 灼烧', '#fb923c');
+        enemies.forEach(e => { e.status.burn = (e.status.burn || 0) + 3; });
+        this.pushLog('遗物', '炽热反应堆激活：全体敌舰 +3 灼烧', '#fb923c');
+      }
+      if (this.hasRelic('shadow_cloak')) {
+        enemies.forEach(e => { e.status.mark = (e.status.mark || 0) + 3; });
+        this.pushLog('遗物', '暗影光学斗篷：全体敌舰 +3 猎杀标记', '#e879f9');
+      }
+      if (this.hasRelic('hive_core')) {
+        this.combat.player.status.drone = (this.combat.player.status.drone || 0) + 3;
+        this.pushLog('遗物', '蜂巢指挥核心：开战自动部署 +3 层僚机', '#34d399');
       }
 
       this.screen = 'combat';
@@ -748,11 +784,131 @@
       return this.hasRelic('perpetual_matrix') ? 3 : 4;
     }
 
+    _applyMark(enemy, amount) {
+      const c = this.combat;
+      if (!c || !enemy || enemy.hp <= 0 || amount <= 0) return;
+      const total = amount + (c.player.status.markAmp || 0);
+      enemy.status.mark = (enemy.status.mark || 0) + total;
+      if (this.stage) {
+        const ea = this.stage.getEnemyAnchor(c.enemies.indexOf(enemy), c.enemies.length);
+        this.stage.spawnFloatingText(ea.x, ea.y - 54, `+${total} 标记`, '#e879f9', 18);
+      }
+    }
+
+    async _fireDrones(times = 1) {
+      const c = this.combat;
+      if (!c || c.ended || (c.player.status.drone || 0) <= 0) return;
+      const pAnchor = this.stage ? this.stage.getPlayerAnchor() : { x: 220, y: 300 };
+      const dmg = c.player.status.drone;
+      for (let t = 0; t < times; t++) {
+        const alive = c.enemies.filter(e => e.hp > 0);
+        if (!alive.length) break;
+        const target = alive[Math.floor(Math.random() * alive.length)];
+        const idx = c.enemies.indexOf(target);
+        const ea = this.stage ? this.stage.getEnemyAnchor(idx, c.enemies.length) : { x: 700, y: 300 };
+        AD.Audio.play('laser');
+        if (this.stage) this.stage.spawnBeam(pAnchor.x + 25, pAnchor.y - 28, ea.x, ea.y, '#34d399', 6, 0.24);
+        this._dealDamageToEnemy(target, dmg, true);
+        if (times > 1 && t < times - 1) await sleep(180);
+      }
+    }
+
+    canUseActiveSkill() {
+      const c = this.combat;
+      return !!(c && !c.busy && !c.ended && c.ship && c.ship.activeSkill && (c.skillCooldown || 0) <= 0);
+    }
+
+    async useActiveShipSkill() {
+      const c = this.combat;
+      if (!this.canUseActiveSkill()) {
+        AD.Audio.play('error');
+        return false;
+      }
+      const skill = c.ship.activeSkill;
+      c.busy = true;
+      c.skillCooldown = skill.cooldown || 3;
+      AD.Audio.play('resonance');
+
+      const pAnchor = this.stage ? this.stage.getPlayerAnchor() : { x: 220, y: 300 };
+      if (this.stage) {
+        this.stage.triggerPlayerCharge(skill.color, 1);
+        this.stage.spawnSigil(pAnchor.x, pAnchor.y, skill.color, 'power', 0.65);
+        this.stage.spawnRing(pAnchor.x, pAnchor.y, skill.color, 130, 0.45, 4);
+      }
+      this.emitBanner({
+        actor: 'player',
+        title: `${skill.icon} 旗舰大招 · ${skill.name}`,
+        subtitle: skill.desc,
+        color: skill.color,
+        duration: 1450
+      });
+      this.pushLog('大招', `启动【${skill.name}】— ${skill.desc}`, skill.color);
+
+      if (skill.id === 'aegis_overdrive') {
+        c.player.energy += 1;
+        this._drawCards(2);
+        c.cardsPlayedThisTurn++;
+        if (c.cardsPlayedThisTurn > this.run.maxCombo) this.run.maxCombo = c.cardsPlayedThisTurn;
+        if (this.stage) this.stage.spawnFloatingText(pAnchor.x, pAnchor.y - 58, '+1⚡ 抽2牌 连击+1', '#38bdf8', 21);
+        const resReq = this.getResonanceThreshold();
+        if (c.cardsPlayedThisTurn >= resReq && !c.resonanceTriggeredThisTurn) {
+          c.resonanceTriggeredThisTurn = true;
+          c.player.energy += 1;
+          if (this.stage) this.stage.playResonanceBurst();
+          if (this.hasRelic('perpetual_matrix')) this._drawCards(1);
+          if (c.player.status.resonanceCore > 0) {
+            this._drawCards(c.player.status.resonanceCore);
+            c.player.energy += 1;
+          }
+        }
+      } else if (skill.id === 'helios_flare') {
+        for (const e of c.enemies) {
+          if (e.hp <= 0) continue;
+          e.status.burn = (e.status.burn || 0) + 4;
+          const bDmg = Math.max(1, Math.ceil(e.status.burn * 0.5));
+          const ea = this.stage ? this.stage.getEnemyAnchor(c.enemies.indexOf(e), c.enemies.length) : { x: 700, y: 300 };
+          if (this.stage) this.stage.spawnRing(ea.x, ea.y, '#fb923c', 110, 0.4, 4);
+          this._dealDamageToEnemy(e, bDmg, true);
+        }
+      } else if (skill.id === 'bastion_fortress') {
+        this._gainPlayerBlock(14, false);
+        c.player.status.thorns = (c.player.status.thorns || 0) + 4;
+        if (this.stage) this.stage.spawnFloatingText(pAnchor.x, pAnchor.y - 62, '+4 反制!', '#2dd4bf', 20);
+      } else if (skill.id === 'spectre_execute') {
+        c.enemies.forEach(e => {
+          if (e.hp > 0) {
+            this._applyMark(e, 4);
+            e.status.vulnerable = (e.status.vulnerable || 0) + 1;
+          }
+        });
+        c.player.status.nextAtkBonus = (c.player.status.nextAtkBonus || 0) + 8;
+        if (this.stage) this.stage.spawnFloatingText(pAnchor.x, pAnchor.y - 58, '下击 +8 伤!', '#e879f9', 21);
+      } else if (skill.id === 'nexus_swarm') {
+        c.player.status.drone = (c.player.status.drone || 0) + 3;
+        if (this.stage) this.stage.spawnFloatingText(pAnchor.x, pAnchor.y - 58, '+3 僚机齐射!', '#34d399', 21);
+        await this._fireDrones(1);
+      }
+
+      if (c.enemies.every(e => e.hp <= 0)) {
+        this.notify();
+        await sleep(360);
+        this._handleCombatVictory();
+        return true;
+      }
+
+      c.busy = false;
+      this.notify();
+      return true;
+    }
+
     startPlayerTurn() {
       const c = this.combat;
       if (!c || c.ended) return;
       c.turn++;
       this.run.turns++;
+      if (c.turn > 1 && (c.skillCooldown || 0) > 0) {
+        c.skillCooldown = Math.max(0, c.skillCooldown - 1);
+      }
 
       const retain = c.player.status.retainShield || 0;
       c.player.block = retain > 0 ? Math.min(c.player.block, retain) : 0;
@@ -766,7 +922,7 @@
       c.player.energy = c.player.maxEnergy;
       if (c.player.status.nextEnergy > 0) {
         c.player.energy += c.player.status.nextEnergy;
-        this.pushLog('蓄能', `时间静止生效：额外获得 +${c.player.status.nextEnergy} 能量`, '#38bdf8');
+        this.pushLog('蓄能', `星能蓄力生效：额外获得 +${c.player.status.nextEnergy} 能量`, '#38bdf8');
         delete c.player.status.nextEnergy;
       }
       if (c.turn === 1 && this.hasRelic('warp_engine')) {
@@ -774,17 +930,34 @@
         this.pushLog('遗物', '跃迁引擎：首回合 +1 能量', '#a855f7');
       }
 
-      let drawCount = 5 + (this.hasRelic('hyper_astrolabe') ? 1 : 0);
+      let drawCount = (c.ship.draw || 5) + (this.hasRelic('hyper_astrolabe') ? 1 : 0);
       if (c.turn === 1 && this.hasRelic('star_core')) {
-        this._gainPlayerBlock(6, true);
+        this._gainPlayerBlock(5, true);
         drawCount += 1;
-        this.pushLog('遗物', '星核电池：+6 护盾，额外抽 1 牌', '#38bdf8');
+        this.pushLog('遗物', '星核电池：+5 护盾，额外抽 1 牌', '#38bdf8');
+      }
+      if (c.turn === 1 && this.hasRelic('shadow_cloak')) {
+        this._gainPlayerBlock(6, true);
       }
       if (c.turn === 1 && this.hasRelic('hyper_astrolabe')) {
-        this._gainPlayerBlock(10, true);
+        this._gainPlayerBlock(8, true);
       }
       if (this.hasRelic('stellar_forge')) {
         c.player.status.strength = (c.player.status.strength || 0) + 1;
+        this._gainPlayerBlock(4, true);
+      }
+      if ((c.player.status.fortressAura || 0) > 0) {
+        this._gainPlayerBlock(c.player.status.fortressAura, true);
+        c.player.status.thorns = (c.player.status.thorns || 0) + 1;
+      }
+      if ((c.player.status.shadowClone || 0) > 0) {
+        const alive = c.enemies.filter(e => e.hp > 0);
+        if (alive.length) {
+          this._applyMark(alive[Math.floor(Math.random() * alive.length)], c.player.status.shadowClone);
+        }
+      }
+      if ((c.player.status.mothership || 0) > 0) {
+        c.player.status.drone = (c.player.status.drone || 0) + c.player.status.mothership;
         this._gainPlayerBlock(5, true);
       }
       if (c.turn <= 2 && this.hasRelic('quantum_duplicator')) {
@@ -920,8 +1093,19 @@
         if (this.stage) this.stage.playEnemyExplosion(ea.x, ea.y, enemy.def.color);
         AD.Audio.play('explode');
         this.pushLog('击破', `击毁敌舰【${enemy.def.name}】！`, '#fde047');
+        if (this.hasRelic('thermal_reactor') && c.player.hp > 0) {
+          const heal = Math.min(c.player.maxHp - c.player.hp, 3);
+          if (heal > 0) {
+            c.player.hp += heal;
+            this.run.hp = c.player.hp;
+            if (this.stage) {
+              const pa = this.stage.getPlayerAnchor();
+              this.stage.spawnFloatingText(pa.x, pa.y - 44, `反应堆 +${heal}❤`, '#fb923c', 18);
+            }
+          }
+        }
         if (this.hasRelic('void_siphon') && c.player.hp > 0) {
-          const heal = Math.min(c.player.maxHp - c.player.hp, 6);
+          const heal = Math.min(c.player.maxHp - c.player.hp, 5);
           if (heal > 0) {
             c.player.hp += heal;
             this.run.hp = c.player.hp;
@@ -929,6 +1113,13 @@
               const pa = this.stage.getPlayerAnchor();
               this.stage.spawnFloatingText(pa.x, pa.y - 54, `吞噬 +${heal}❤`, '#34d399', 19);
             }
+          }
+        }
+        if ((c.player.status.markAmp || 0) > 0) {
+          c.player.energy += 1;
+          if (this.stage) {
+            const pa = this.stage.getPlayerAnchor();
+            this.stage.spawnFloatingText(pa.x, pa.y - 68, '死神收割 +1⚡', '#e879f9', 20);
           }
         }
         if (enemy.def.boss) {
@@ -1125,7 +1316,16 @@
           await sleep(175);
         }
 
-        if (def.block) this._gainPlayerBlock(def.block, false);
+        if (def.selfDmg) {
+          c.player.hp = Math.max(1, c.player.hp - def.selfDmg);
+          this.run.hp = c.player.hp;
+          if (this.stage) this.stage.spawnFloatingText(pAnchor.x, pAnchor.y - 44, `自损 -${def.selfDmg}❤`, '#f43f5e', 20);
+        }
+
+        let gainBlk = def.block || 0;
+        if (def.comboBlock && cardsBefore >= (def.comboReq || 2)) gainBlk += def.comboBlock;
+        if (def.blockIfEnemyBurn && c.enemies.some(e => e.hp > 0 && (e.status.burn || 0) > 0)) gainBlk += def.blockIfEnemyBurn;
+        if (gainBlk > 0) this._gainPlayerBlock(gainBlk, false);
         if (def.doubleBlock && c.player.block > 0) {
           this._gainPlayerBlock(c.player.block, false);
         }
@@ -1212,6 +1412,9 @@
             t.status.burn = (t.status.burn || 0) + def.burn;
             if (this.stage) this.stage.spawnFloatingText(ea.x, ea.y - 54, `+${def.burn} 灼烧`, '#fb923c', 18);
           }
+          if (def.mark) {
+            this._applyMark(t, def.mark);
+          }
           if (def.doubleBurn) {
             if ((t.status.burn || 0) > 0) {
               t.status.burn *= 2;
@@ -1227,14 +1430,29 @@
           }
         }
 
+        if (def.allBurn) {
+          c.enemies.forEach(e => {
+            if (e.hp > 0) e.status.burn = (e.status.burn || 0) + def.allBurn;
+          });
+        }
+        if (def.allWeak) {
+          c.enemies.forEach(e => {
+            if (e.hp > 0) e.status.weak = (e.status.weak || 0) + def.allWeak;
+          });
+        }
         if (def.energy) {
           c.player.energy += def.energy;
           if (this.stage) this.stage.spawnFloatingText(pAnchor.x, pAnchor.y - 56, `+${def.energy}⚡`, '#facc15', 23);
+        }
+        if (def.comboEnergy && cardsBefore >= (def.comboReq || 3)) {
+          c.player.energy += def.comboEnergy;
+          if (this.stage) this.stage.spawnFloatingText(pAnchor.x, pAnchor.y - 58, `连击 +${def.comboEnergy}⚡`, '#fde047', 21);
         }
         if (def.draw) this._drawCards(def.draw);
         if (def.strength) c.player.status.strength = (c.player.status.strength || 0) + def.strength;
         if (def.thorns) c.player.status.thorns = (c.player.status.thorns || 0) + def.thorns;
         if (def.drone) c.player.status.drone = (c.player.status.drone || 0) + def.drone;
+        if (def.triggerDrones) await this._fireDrones(def.triggerDrones);
         if (def.shieldDamage) c.player.status.shieldDamage = (c.player.status.shieldDamage || 0) + def.shieldDamage;
         if (def.nextAtkBonus) c.player.status.nextAtkBonus = (c.player.status.nextAtkBonus || 0) + def.nextAtkBonus;
         if (def.doubleAtk) c.player.status.doubleAtk = (c.player.status.doubleAtk || 0) + def.doubleAtk;
@@ -1243,6 +1461,10 @@
         if (def.nextEnergy) c.player.status.nextEnergy = (c.player.status.nextEnergy || 0) + def.nextEnergy;
         if (def.burnAura) c.player.status.burnAura = (c.player.status.burnAura || 0) + def.burnAura;
         if (def.attackLaser) c.player.status.attackLaser = (c.player.status.attackLaser || 0) + def.attackLaser;
+        if (def.fortressAura) c.player.status.fortressAura = (c.player.status.fortressAura || 0) + def.fortressAura;
+        if (def.shadowClone) c.player.status.shadowClone = (c.player.status.shadowClone || 0) + def.shadowClone;
+        if (def.markAmp) c.player.status.markAmp = (c.player.status.markAmp || 0) + def.markAmp;
+        if (def.mothership) c.player.status.mothership = (c.player.status.mothership || 0) + def.mothership;
 
         if (def.type === 'attack' && (c.player.status.attackLaser || 0) > 0) {
           const alive = c.enemies.filter(e => e.hp > 0);
@@ -1552,7 +1774,8 @@
 
     calcEnemyIntentDamage(enemy, intent) {
       if (!intent || intent.value == null) return 0;
-      let dmg = intent.value + (enemy.status.strength || 0);
+      const diff = this.getDifficultyDef();
+      let dmg = Math.round(intent.value * (diff.dmgMult || 1)) + (enemy.status.strength || 0);
       if ((enemy.status.weak || 0) > 0) dmg = Math.floor(dmg * 0.75);
       if (this.combat && (this.combat.player.status.vulnerable || 0) > 0) dmg = Math.floor(dmg * 1.5);
       return Math.max(0, dmg);
@@ -1567,13 +1790,14 @@
 
       let healMsg = '';
       if (this.hasRelic('nano_bay')) {
-        const gained = Math.min(this.run.maxHp - this.run.hp, 8);
+        const gained = Math.min(this.run.maxHp - this.run.hp, 6);
         this.run.hp += gained;
         if (gained > 0) healMsg = `纳米修复舱恢复 +${gained} 生命`;
       }
 
       AD.Audio.play('victory');
 
+      const diff = this.getDifficultyDef();
       if (c.node.type === 'boss') {
         if ((this.run.act || 1) >= 4) {
           this.stats.wins++;
@@ -1589,10 +1813,10 @@
           return;
         }
         const clearedAct = this.run.act || 1;
-        const healAmt = Math.min(this.run.maxHp - this.run.hp, Math.max(Math.round(this.run.maxHp * 0.30), Math.round((this.run.maxHp - this.run.hp) * 0.55)));
+        const healAmt = Math.min(this.run.maxHp - this.run.hp, Math.round(this.run.maxHp * (diff.bossHealPct || 0.25)));
         this.run.hp += healAmt;
-        let bossCredits = 95 + clearedAct * 30;
-        if (this.hasRelic('bounty_scanner')) bossCredits = Math.round(bossCredits * 1.4);
+        let bossCredits = 85 + clearedAct * 28;
+        if (this.hasRelic('bounty_scanner')) bossCredits = Math.round(bossCredits * 1.35);
         this.run.credits += bossCredits;
 
         this.actClear = {
@@ -1603,7 +1827,7 @@
           healAmt,
           bossRelics: AD.Data.rollBossRelics(this.run.relics, 3),
           relicPicked: null,
-          rareCards: AD.Data.rollRewardCards(3, true, true),
+          rareCards: AD.Data.rollRewardCards(3, true, true, this.run.ship.id),
           cardResolved: false
         };
         this.screen = 'act_clear';
@@ -1613,17 +1837,17 @@
 
       const actScale = (this.run.act || 1);
       const isElite = c.node.type === 'elite';
-      let credits = isElite ? (64 + actScale * 14 + Math.floor(Math.random() * 20)) : (30 + actScale * 8 + Math.floor(Math.random() * 16));
-      if (this.hasRelic('bounty_scanner')) credits = Math.round(credits * 1.4);
+      let credits = isElite ? (60 + actScale * 14 + Math.floor(Math.random() * 18)) : (26 + actScale * 8 + Math.floor(Math.random() * 14));
+      if (this.hasRelic('bounty_scanner')) credits = Math.round(credits * 1.35);
       this.run.credits += credits;
 
       let grantedRelic = null;
-      if (isElite || Math.random() < 0.22) {
+      if (isElite || Math.random() < 0.16) {
         grantedRelic = this.grantRandomRelic();
       }
 
       let droppedPotion = null;
-      if (isElite || Math.random() < 0.45) {
+      if (isElite || Math.random() < 0.38) {
         droppedPotion = AD.Data.rollRandomPotion();
       }
 
@@ -1634,7 +1858,7 @@
         potion: droppedPotion,
         potionTaken: false,
         healMsg,
-        cards: AD.Data.rollRewardCards(3, isElite),
+        cards: AD.Data.rollRewardCards(3, isElite, false, this.run.ship.id),
         cardTaken: false
       };
       this.screen = 'reward';
@@ -1750,7 +1974,8 @@
     // === REST STATION ===
     restHeal() {
       if (this.screen !== 'rest') return;
-      const amt = Math.round(this.run.maxHp * 0.35);
+      const diff = this.getDifficultyDef();
+      const amt = Math.round(this.run.maxHp * (diff.restHealPct || 0.30));
       this.run.hp = Math.min(this.run.maxHp, this.run.hp + amt);
       AD.Audio.play('heal');
       this.screen = 'map';
@@ -1782,11 +2007,15 @@
     // === BLACK MARKET SHOP ===
     openShop() {
       const isFinalShop = (this.run.act || 1) >= 4;
-      const cardCount = isFinalShop ? 5 : 4;
-      const discountIdx = Math.floor(Math.random() * cardCount);
-      const cards = AD.Data.rollRewardCards(cardCount, isFinalShop).map((c, idx) => {
+      const classCount = isFinalShop ? 4 : 3;
+      const rolled = [
+        ...AD.Data.rollRewardCards(classCount, isFinalShop, false, this.run.ship.id),
+        ...AD.Data.rollNeutralCards(1)
+      ];
+      const discountIdx = Math.floor(Math.random() * rolled.length);
+      const cards = rolled.map((c, idx) => {
         const def = AD.Data.getCardDef(c);
-        const origPrice = def.rarity === 'rare' ? 112 : def.rarity === 'uncommon' ? 74 : 48;
+        const origPrice = def.rarity === 'rare' ? 118 : def.rarity === 'uncommon' ? 78 : 50;
         const discount = idx === discountIdx;
         return { card: c, origPrice, price: discount ? Math.round(origPrice * 0.5) : origPrice, discount, sold: false };
       });
@@ -1901,8 +2130,10 @@
           this.run.credits += 30;
           return null;
         },
-        addRandomCard: (rarity, upgraded) => {
-          const pool = Object.values(AD.Data.CARDS).filter(c => c.rarity === rarity);
+        addRandomCard: (rarity, upgraded, forceClass = null) => {
+          const targetCls = forceClass || (this.run && this.run.ship ? this.run.ship.id : 'aegis');
+          let pool = Object.values(AD.Data.CARDS).filter(c => c.classId === targetCls && c.rarity === rarity);
+          if (!pool.length) pool = Object.values(AD.Data.CARDS).filter(c => c.classId === targetCls && c.rarity !== 'starter');
           const pick = pool[Math.floor(Math.random() * pool.length)];
           const inst = AD.Data.createCard(pick.id, upgraded);
           this.run.deck.push(inst);

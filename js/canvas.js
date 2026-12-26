@@ -53,7 +53,7 @@
 
     _preloadShipSprites() {
       const ids = [
-        'aegis', 'helios', 'bastion',
+        'aegis', 'helios', 'bastion', 'spectre', 'nexus',
         'scout_drone', 'corsair_raider', 'shield_sentinel', 'jammer_probe',
         'plasma_destroyer', 'phantom_assassin', 'elite_valkyrie', 'elite_prism',
         'void_drone', 'void_leviathan',

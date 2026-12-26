@@ -21,6 +21,7 @@
       this.modalRoot = document.getElementById('modal-root');
 
       this.selectedShipId = AD.Data.SHIPS[0].id;
+      this.selectedDifficulty = 0;
       this.selectedHandIdx = null;
       this.hoveredHandIdx = null;
       this.dragState = null;
@@ -29,6 +30,7 @@
       this.compendiumTab = 'cards';
       this.compendiumUpgraded = false;
       this.compendiumFilter = 'all';
+      this.compendiumClassFilter = 'all';
       this.upgradeConfirmUid = null;
       this.accountTab = 'profile';
       this.lbTab = 'score';
@@ -152,6 +154,12 @@
           e.preventDefault();
           this._clearSelection();
           AD.Game.endPlayerTurn();
+          return;
+        }
+        if (e.key === 'q' || e.key === 'Q') {
+          e.preventDefault();
+          this._clearSelection();
+          AD.Game.useActiveShipSkill();
           return;
         }
         const digit = parseInt(e.key, 10);
@@ -517,6 +525,11 @@
       const styleStr = opts.style ? `style="${opts.style}"` : '';
       const dataAttrs = opts.dataIdx != null ? `data-idx="${opts.dataIdx}"` : (opts.dataUid != null ? `data-uid="${opts.dataUid}"` : '');
 
+      const clsMeta = (AD.Data.CLASS_META && def.classId && AD.Data.CLASS_META[def.classId]) ? AD.Data.CLASS_META[def.classId] : null;
+      const clsTagHtml = (clsMeta && (def.classId === 'neutral' || !combat))
+        ? `<span class="card-class-tag" style="color:${clsMeta.color}">${clsMeta.short}</span>`
+        : '';
+
       return `<div class="${extraCls}" ${styleStr} ${dataAttrs} data-card-id="${cardInst.id}">
         <div class="card-cost ${!playable && combat ? 'too-expensive' : ''}">${def.cost}</div>
         ${hotkeyHtml}
@@ -527,7 +540,7 @@
           <div class="card-art-frame">${AD.Art.cardSvg(def.art, def.type)}</div>
           <div class="card-type-pill">
             <span class="rarity-gem ${def.rarity}"></span>
-            <span>${typeLabel}${def.target === 'all' ? ' · 全体' : ''}</span>
+            <span>${typeLabel}${def.target === 'all' ? ' · 全体' : ''}</span>${clsTagHtml}
           </div>
           <div class="card-desc"><div class="card-desc-text">${descHtml}</div></div>
         </div>
@@ -602,6 +615,10 @@
       }).join('');
 
       const actInfo = AD.Data.ACTS[run.act || 1] || AD.Data.ACTS[1];
+      const diffDef = AD.Game.getDifficultyDef();
+      const diffBadgeHtml = diffDef.id > 0
+        ? `<span class="hud-diff-badge" style="color:${diffDef.color}">${diffDef.id === 2 ? '☠' : '★'}${diffDef.short}</span>`
+        : '';
       const resReq = AD.Game.getResonanceThreshold();
       const combatCombo = inCombat ? AD.Game.combat.cardsPlayedThisTurn : 0;
       const combatRes = inCombat ? AD.Game.combat.resonanceTriggeredThisTurn : false;
@@ -631,6 +648,7 @@
             </div>
             <div class="hud-stat hud-credits">✦ ${run.credits}</div>
             <div class="hud-floor" style="border-color:${actInfo.color}; color:${actInfo.color}">${actInfo.shortName} ${Math.max(1, run.actFloor || run.floor)}/${run.actMaxFloors || actInfo.layers}</div>
+            ${diffBadgeHtml}
             <div class="potion-belt hud-desktop-only">${potionsHtml}</div>
           </div>
 
@@ -742,32 +760,51 @@
       const shipsHtml = AD.Data.SHIPS.map(s => {
         const relic = AD.Data.RELICS[s.relicId];
         const pot = AD.Data.POTIONS[s.starterPotion];
+        const sk = s.activeSkill;
+        const poolCount = Object.values(AD.Data.CARDS).filter(c => c.classId === s.id).length;
         const sel = s.id === this.selectedShipId;
         return `<div class="ship-card ${sel ? 'selected' : ''}" data-ship="${s.id}" style="--ship-col:${s.color}">
           <div class="ship-preview-box">
-            <span class="ship-hud-tag">3D CLASS // ${s.code}</span>
+            <span class="ship-hud-tag">3D // ${s.code}</span>
             ${AD.Art.ship3DHtml(s.id, s.name)}
           </div>
           <div class="ship-header">
             <span class="ship-name" style="color:${s.color}">${s.name}</span>
             <span class="ship-role">${s.role}</span>
           </div>
+          <div class="ship-stat-pills">
+            <span class="ship-stat-pill" style="color:#fb7185">❤ ${s.hp}</span>
+            <span class="ship-stat-pill" style="color:#facc15">⚡ ${s.energy}能</span>
+            <span class="ship-stat-pill" style="color:#7dd3fc">🃏 抽${s.draw || 5}</span>
+            <span class="ship-stat-pill" style="color:#34d399">✦ ${s.credits || 60}币</span>
+          </div>
           <p class="ship-desc">${s.desc}</p>
-          <div class="ship-ratings">
-            <div class="rating-row"><span style="width:28px">火力</span><div class="rating-bar"><div class="rating-fill" style="width:${s.ratings.atk}%; background:linear-gradient(90deg,#e11d48,#fb7185)"></div></div><strong style="width:22px;text-align:right;color:#fda4af">${s.ratings.atk}</strong></div>
-            <div class="rating-row"><span style="width:28px">防御</span><div class="rating-bar"><div class="rating-fill" style="width:${s.ratings.def}%; background:linear-gradient(90deg,#0284c7,#38bdf8)"></div></div><strong style="width:22px;text-align:right;color:#7dd3fc">${s.ratings.def}</strong></div>
-            <div class="rating-row"><span style="width:28px">机动</span><div class="rating-bar"><div class="rating-fill" style="width:${s.ratings.tempo}%; background:linear-gradient(90deg,#d97706,#fde047)"></div></div><strong style="width:22px;text-align:right;color:#fef08a">${s.ratings.tempo}</strong></div>
+          <div class="ship-skill-box" style="border-color:color-mix(in srgb, ${sk.color} 45%, transparent)">
+            <div class="ship-skill-head" style="color:${sk.color}"><span>${sk.icon} 主动大招 · ${sk.name}</span><span>CD ${sk.cooldown}</span></div>
+            <div>${sk.desc}</div>
           </div>
           <div class="ship-meta">
-            <span>耐久 <strong>${s.hp}</strong></span>
             <span>遗物 <strong style="color:${relic.color}">${relic.name}</strong></span>
-          </div>
-          <div style="font-size:11.5px; color:#94a3b8; display:flex; justify-content:space-between;">
-            <span>随舰合剂</span>
             <strong style="color:${pot.color}">🧪 ${pot.name}</strong>
           </div>
+          <button type="button" class="ship-deck-preview-btn" data-preview-deck="${s.id}">🃏 查看专属初始牌组 &amp; ${poolCount} 张职业卡池</button>
         </div>`;
       }).join('');
+
+      const curDiff = AD.Data.DIFFICULTIES[this.selectedDifficulty] || AD.Data.DIFFICULTIES[0];
+      const diffHtml = `
+        <div class="diff-selector">
+          <div class="diff-pills-row">
+            ${AD.Data.DIFFICULTIES.map(d => `
+              <button type="button" class="diff-pill ${d.id === this.selectedDifficulty ? 'active' : ''}" data-diff="${d.id}" style="--diff-col:${d.color}">
+                <span>${d.tag} ${d.name}</span>
+                ${d.scoreMult > 1 ? `<span style="font-size:11px; color:${d.color}">×${d.scoreMult}分</span>` : ''}
+              </button>
+            `).join('')}
+          </div>
+          <div class="diff-desc-line" style="color:${curDiff.color}">◈ ${curDiff.desc}</div>
+        </div>
+      `;
 
       const acc = AD.Account ? AD.Account.getActiveAccount() : null;
       const esc = AD.Account ? AD.Account.escapeHtml : (s => String(s || ''));
@@ -833,13 +870,14 @@
       this.screenRoot.innerHTML = `
         <div class="title-screen">
           <div class="title-hero">
-            <div class="title-kicker">3-ACT CAMPAIGN + ULTIMATE BOSS · BLENDER 3D FLEET</div>
+            <div class="title-kicker">5 UNIQUE CLASSES · 4-ACT CAMPAIGN · BLENDER 3D FLEET</div>
             <h1 class="title-main">星渊牌阵 · AETHER DECK</h1>
-            <p class="title-sub">四大星域史诗战役 · 42 张超频卡牌 · 20 件星际遗物 · 19 艘 Blender 3D 实模战舰</p>
+            <p class="title-sub">5 艘独立职业旗舰 · 83 张专属牌阵与主动大招 · 3 档星渊难度 · 21 艘 Blender 3D 实模战舰</p>
           </div>
           ${commanderBarHtml}
           ${resumeHtml}
           <div class="ship-grid">${shipsHtml}</div>
+          ${diffHtml}
           <div class="title-actions">
             <button class="btn-primary" id="btn-launch">${saved ? '✦ 开始新游戏 · NEW RUN' : '✦ 启航出击 · LAUNCH RUN'}</button>
             <button class="btn-secondary" id="btn-title-compendium">📚 星渊全图鉴</button>
@@ -881,6 +919,25 @@
           this.renderTitle();
         };
       });
+      this.screenRoot.querySelectorAll('[data-preview-deck]').forEach(btn => {
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          const sid = btn.dataset.previewDeck;
+          const sh = AD.Data.SHIPS.find(x => x.id === sid);
+          if (!sh) return;
+          this.compendiumTab = 'cards';
+          this.compendiumClassFilter = sid;
+          this.compendiumFilter = 'all';
+          this.openCompendiumModal();
+        };
+      });
+      this.screenRoot.querySelectorAll('[data-diff]').forEach(btn => {
+        btn.onclick = () => {
+          this.selectedDifficulty = parseInt(btn.dataset.diff, 10) || 0;
+          AD.Audio.play('click');
+          this.renderTitle();
+        };
+      });
       this.screenRoot.querySelector('#btn-launch').onclick = () => {
         if (AD.Account && AD.Account.needsOnboarding()) {
           AD.Account.registerAccount({ isGuest: true, avatarShip: this.selectedShipId });
@@ -889,7 +946,7 @@
         if (saved) {
           this.openNewGameConfirmModal(saved);
         } else {
-          AD.Game.startNewRun(this.selectedShipId);
+          AD.Game.startNewRun(this.selectedShipId, this.selectedDifficulty);
         }
       };
       this.screenRoot.querySelector('#btn-title-compendium').onclick = () => this.openCompendiumModal();
@@ -1105,6 +1162,10 @@
       }
 
       const playerBotOffset = Math.round(86 * msc);
+      const sk = c.ship.activeSkill || { name: '超频', icon: '⚡', color: '#38bdf8', cooldown: 3, desc: '' };
+      const skCd = c.skillCooldown || 0;
+      const skReady = AD.Game.canUseActiveSkill();
+      const skTip = `<div class="tooltip-title" style="color:${sk.color}">${sk.icon} 旗舰主动技能 · ${sk.name}</div><div>${sk.desc}</div><div class="tooltip-kw" style="font-size:11.5px">${skCd > 0 ? `冷却中（还需 ${skCd} 回合）` : '<span style="color:#4ade80">已就绪！点击或按 [Q] 免费释放</span>'}</div>`;
 
       this.screenRoot.innerHTML = `
         <div class="combat-layer">
@@ -1137,8 +1198,9 @@
 
           <div class="combat-dock">
             <div class="mobile-action-bar">
-              <div style="display:flex; align-items:center; gap:6px;">
+              <div style="display:flex; align-items:center; gap:5px;">
                 <div class="mobile-energy-pill ${c.player.energy <= 0 ? 'empty' : ''}">⚡ ${c.player.energy}/${c.player.maxEnergy}</div>
+                <button class="mobile-skill-btn" id="m-btn-skill" style="--sk-col:${sk.color}" ${!skReady ? 'disabled' : ''}>${sk.icon} ${skCd > 0 ? `CD ${skCd}` : sk.name.slice(0, 2)}</button>
                 <button class="mobile-mini-btn" id="m-btn-draw">抽 ${c.drawPile.length}</button>
                 <button class="mobile-mini-btn" id="m-btn-discard">弃 ${c.discardPile.length}</button>
                 ${c.exhaustPile.length > 0 ? `<button class="mobile-mini-btn" id="m-btn-exhaust">消 ${c.exhaustPile.length}</button>` : ''}
@@ -1151,6 +1213,10 @@
                 <div class="energy-val">${c.player.energy}/${c.player.maxEnergy}</div>
                 <div class="energy-sub">ENERGY</div>
               </div>
+              <button class="ship-skill-btn" id="btn-ship-skill" style="--sk-col:${sk.color}" data-tip="${skTip.replace(/"/g, '&quot;')}" ${!skReady ? 'disabled' : ''}>
+                <span>${sk.icon} ${sk.name}</span>
+                <span style="font-size:10px; color:${skCd > 0 ? '#94a3b8' : '#4ade80'}">${skCd > 0 ? `冷却 ${skCd} 回合` : '就绪 [Q]'}</span>
+              </button>
               <div class="pile-row">
                 <button class="pile-btn" id="btn-draw-pile"><span>${c.drawPile.length}</span>抽牌堆</button>
               </div>
@@ -1276,6 +1342,11 @@
         });
         comboBar.addEventListener('pointerleave', () => this.hideTooltip());
       }
+
+      const skBtn = this.screenRoot.querySelector('#btn-ship-skill');
+      if (skBtn) skBtn.onclick = () => { this._clearSelection(); AD.Game.useActiveShipSkill(); };
+      const mSkBtn = this.screenRoot.querySelector('#m-btn-skill');
+      if (mSkBtn) mSkBtn.onclick = () => { this._clearSelection(); AD.Game.useActiveShipSkill(); };
 
       const endBtn = this.screenRoot.querySelector('#btn-end-turn');
       if (endBtn) endBtn.onclick = () => { this._clearSelection(); AD.Game.endPlayerTurn(); };
@@ -1468,7 +1539,8 @@
     // === REST STATION (3 CHOICES + SIDE-BY-SIDE UPGRADE) ===
     renderRest() {
       const run = AD.Game.run;
-      const healAmt = Math.round(run.maxHp * 0.35);
+      const diff = AD.Game.getDifficultyDef();
+      const healAmt = Math.round(run.maxHp * (diff.restHealPct || 0.30));
       const upgradable = run.deck.filter(c => !c.upgraded);
 
       this.screenRoot.innerHTML = `
@@ -1729,7 +1801,7 @@
         </div>
       `;
 
-      this.screenRoot.querySelector('#btn-retry').onclick = () => AD.Game.startNewRun(run.ship.id);
+      this.screenRoot.querySelector('#btn-retry').onclick = () => AD.Game.startNewRun(run.ship.id, run.difficulty || 0);
       const pkBtn = this.screenRoot.querySelector('#btn-copy-pk');
       if (pkBtn && report) {
         pkBtn.onclick = async () => {
@@ -1797,7 +1869,7 @@
       `;
       this._showModal('确认开始新游戏', bodyHtml);
       this.modalRoot.querySelector('#btn-cf-cont').onclick = () => { this.closeModal(); AD.Game.continueSavedRun(); };
-      this.modalRoot.querySelector('#btn-cf-new').onclick = () => { this.closeModal(); AD.Game.startNewRun(this.selectedShipId); };
+      this.modalRoot.querySelector('#btn-cf-new').onclick = () => { this.closeModal(); AD.Game.startNewRun(this.selectedShipId, this.selectedDifficulty); };
     }
 
     openPotionConfirmModal(slotIdx, potion, usable) {
@@ -1913,10 +1985,14 @@
 
     _renderCompendium() {
       const tab = this.compendiumTab;
-      const cardsAll = Object.values(AD.Data.CARDS);
+      const cardsAll = Object.values(AD.Data.CARDS).filter(c => c.classId !== 'legacy');
       const relicsAll = Object.values(AD.Data.RELICS);
       const potsAll = Object.values(AD.Data.POTIONS);
       const enemiesAll = Object.values(AD.Data.ENEMIES);
+
+      const classPills = Object.values(AD.Data.CLASS_META).map(cm =>
+        `<button class="tab-btn ${this.compendiumClassFilter === cm.id ? 'active' : ''}" data-ccls="${cm.id}" style="color:${cm.color}">${cm.short}</button>`
+      ).join('');
 
       const tabsHtml = `
         <div class="modal-tabs">
@@ -1925,6 +2001,9 @@
           <button class="tab-btn ${tab === 'potions' ? 'active' : ''}" data-ctab="potions">🧪 合剂 (${potsAll.length})</button>
           <button class="tab-btn ${tab === 'enemies' ? 'active' : ''}" data-ctab="enemies">🚀 3D 敌舰 (${enemiesAll.length})</button>
           ${tab === 'cards' ? `
+            <span style="width:1px; height:18px; background:rgba(148,163,184,0.3); margin:0 4px;"></span>
+            <button class="tab-btn ${this.compendiumClassFilter === 'all' ? 'active' : ''}" data-ccls="all">全职业</button>
+            ${classPills}
             <span style="width:1px; height:18px; background:rgba(148,163,184,0.3); margin:0 4px;"></span>
             <button class="tab-btn ${this.compendiumFilter === 'all' ? 'active' : ''}" data-cflt="all">全部</button>
             <button class="tab-btn ${this.compendiumFilter === 'attack' ? 'active' : ''}" data-cflt="attack">攻击</button>
@@ -1937,7 +2016,10 @@
 
       let bodyHtml = '';
       if (tab === 'cards') {
-        const list = cardsAll.filter(c => this.compendiumFilter === 'all' || c.type === this.compendiumFilter);
+        const list = cardsAll.filter(c =>
+          (this.compendiumClassFilter === 'all' || c.classId === this.compendiumClassFilter) &&
+          (this.compendiumFilter === 'all' || c.type === this.compendiumFilter)
+        );
         bodyHtml = list.map(c => this.renderCardHTML({ id: c.id, upgraded: this.compendiumUpgraded })).join('');
       } else if (tab === 'relics') {
         bodyHtml = `<div class="compendium-grid">${relicsAll.map(r => `
@@ -1977,6 +2059,9 @@
 
       this.modalRoot.querySelectorAll('[data-ctab]').forEach(btn => {
         btn.onclick = () => { this.compendiumTab = btn.dataset.ctab; this._renderCompendium(); };
+      });
+      this.modalRoot.querySelectorAll('[data-ccls]').forEach(btn => {
+        btn.onclick = () => { this.compendiumClassFilter = btn.dataset.ccls; this._renderCompendium(); };
       });
       this.modalRoot.querySelectorAll('[data-cflt]').forEach(btn => {
         btn.onclick = () => { this.compendiumFilter = btn.dataset.cflt; this._renderCompendium(); };
@@ -2654,6 +2739,9 @@
             : (e.source === 'cloud' ? `<span class="lb-tag cloud">云端</span>` : `<span class="lb-tag friend">好友</span>`));
         const actInfo = (AD.Data.ACTS && AD.Data.ACTS[e.actReached]) || { shortName: `第${e.actReached}幕`, color: '#38bdf8' };
         const ship = AD.Data.SHIPS.find(s => s.id === e.shipId) || AD.Data.SHIPS[0];
+        const diffTag = e.difficulty === 2
+          ? `<span class="lb-tag" style="background:rgba(244,63,94,0.2);color:#fda4af;border:1px solid #f43f5e">☠梦魇</span>`
+          : (e.difficulty === 1 ? `<span class="lb-tag" style="background:rgba(251,146,60,0.2);color:#fdba74;border:1px solid #fb923c">★高危</span>` : '');
 
         let primaryMetric = `<div class="lb-score">🏆 ${e.score}</div><div class="lb-sub">${e.cleared ? '👑 终极通关' : `${actInfo.shortName} · ${e.floorReached}层`}</div>`;
         if (this.lbTab === 'speed') {
@@ -2670,7 +2758,7 @@
               <div class="lb-player-meta">
                 <div class="lb-player-name">
                   <span>${esc(e.username)}</span>
-                  ${tagHtml}
+                  ${tagHtml}${diffTag}
                 </div>
                 <div class="lb-sub">
                   <span style="font-family:monospace; color:#7dd3fc;">#${esc(e.code)}</span>

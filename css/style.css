@@ -412,9 +412,9 @@ html, body {
 
 .ship-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(265px, 326px));
-  gap: 20px;
-  max-width: 1040px;
+  grid-template-columns: repeat(auto-fit, minmax(216px, 1fr));
+  gap: 14px;
+  max-width: 1220px;
   width: 100%;
   justify-content: center;
 }
@@ -2644,7 +2644,7 @@ html, body {
 
 .ship-picker-row {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
   gap: 8px;
 }
 
@@ -2936,4 +2936,180 @@ html, body {
   .lb-metrics { width: 100%; justify-content: space-between; padding-left: 38px; border-top: 1px dashed rgba(148, 163, 184, 0.16); padding-top: 6px; }
   .lb-metric-col { align-items: flex-start; }
   .acct-tab-btn { padding: 6px 10px; font-size: 12px; flex: 1; text-align: center; }
+}
+
+/* =====================================================================
+   5-WARSHIP CLASS SYSTEM, ACTIVE FLAGSHIP SKILL & DIFFICULTY TIERS (v7)
+   ===================================================================== */
+.ship-stat-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.ship-stat-pill {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.86);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  color: #e2e8f0;
+  white-space: nowrap;
+}
+
+.ship-skill-box {
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: rgba(6, 12, 28, 0.82);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  font-size: 11px;
+  line-height: 1.42;
+  color: #cbd5e1;
+}
+
+.ship-skill-head {
+  font-weight: 900;
+  font-size: 11.5px;
+  margin-bottom: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.ship-deck-preview-btn {
+  width: 100%;
+  margin-top: 2px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  background: rgba(15, 23, 42, 0.72);
+  color: #7dd3fc;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.ship-deck-preview-btn:hover {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: #38bdf8;
+}
+
+/* Difficulty Tier Selector */
+.diff-selector {
+  width: min(860px, 94vw);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+}
+
+.diff-pills-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: 100%;
+}
+
+.diff-pill {
+  padding: 7px 14px;
+  border-radius: 11px;
+  border: 1.5px solid rgba(148, 163, 184, 0.28);
+  background: rgba(9, 15, 32, 0.84);
+  color: #cbd5e1;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.16s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.diff-pill.active {
+  border-color: var(--diff-col, #38bdf8);
+  color: #fff;
+  background: linear-gradient(135deg, rgba(15, 28, 56, 0.96), rgba(32, 16, 48, 0.94));
+  box-shadow: 0 0 16px color-mix(in srgb, var(--diff-col, #38bdf8) 42%, transparent);
+}
+
+.diff-desc-line {
+  font-size: 12px;
+  color: #cbd5e1;
+  text-align: center;
+}
+
+/* Active Flagship Core Skill Button (Desktop + Mobile) */
+.ship-skill-btn {
+  width: 118px;
+  padding: 7px 8px;
+  border-radius: 12px;
+  border: 1.5px solid var(--sk-col, #38bdf8);
+  background: linear-gradient(135deg, rgba(12, 26, 56, 0.94), rgba(24, 16, 54, 0.94));
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 900;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  box-shadow: 0 0 18px color-mix(in srgb, var(--sk-col, #38bdf8) 42%, transparent);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+}
+
+.ship-skill-btn:hover:not(:disabled) {
+  transform: translateY(-2px) scale(1.04);
+  box-shadow: 0 0 26px color-mix(in srgb, var(--sk-col, #38bdf8) 72%, transparent);
+}
+
+.ship-skill-btn:disabled,
+.mobile-skill-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
+  filter: grayscale(0.45);
+}
+
+.mobile-skill-btn {
+  padding: 5px 9px;
+  border-radius: 9px;
+  border: 1.5px solid var(--sk-col, #38bdf8);
+  background: linear-gradient(135deg, rgba(14, 28, 60, 0.94), rgba(32, 18, 56, 0.94));
+  color: #fff;
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 0 12px color-mix(in srgb, var(--sk-col, #38bdf8) 45%, transparent);
+}
+
+.card-class-tag {
+  font-size: 9px;
+  font-weight: 800;
+  padding: 0 4px;
+  border-radius: 4px;
+  border: 1px solid currentColor;
+  margin-left: 4px;
+  opacity: 0.9;
+}
+
+.hud-diff-badge {
+  font-size: 10.5px;
+  font-weight: 900;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  background: rgba(15, 23, 42, 0.85);
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .diff-pill { padding: 6px 10px; font-size: 11.5px; flex: 1; justify-content: center; }
+  .mobile-action-bar { gap: 4px; }
+  .mobile-mini-btn { padding: 4px 6px; font-size: 11px; }
 }
