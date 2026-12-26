@@ -152,6 +152,7 @@
             totalFloors: r.totalFloors,
             seenEvents: r.seenEvents.slice(),
             kills: r.kills,
+            ultCharge: r.ultCharge || 0,
             turns: r.turns,
             maxCombo: r.maxCombo,
             cardsPlayedTotal: r.cardsPlayedTotal
@@ -275,6 +276,7 @@
           totalFloors: 33,
           seenEvents: r.seenEvents || [],
           kills: r.kills || 0,
+          ultCharge: r.ultCharge != null ? r.ultCharge : 0,
           turns: r.turns || 0,
           maxCombo: r.maxCombo || 0,
           cardsPlayedTotal: r.cardsPlayedTotal || 0
@@ -433,6 +435,7 @@
         totalFloors: 33,
         seenEvents: [],
         kills: 0,
+        ultCharge: 0,
         turns: 0,
         maxCombo: 0,
         cardsPlayedTotal: 0
@@ -813,9 +816,17 @@
       }
     }
 
+    getUltCharge() {
+      const req = (this.run && this.run.ship && this.run.ship.activeSkill && this.run.ship.activeSkill.killCost)
+        || AD.Data.ULT_KILL_REQ || 10;
+      const cur = this.run ? Math.min(req, this.run.ultCharge || 0) : 0;
+      return { current: cur, max: req, ready: cur >= req };
+    }
+
     canUseActiveSkill() {
       const c = this.combat;
-      return !!(c && !c.busy && !c.ended && c.ship && c.ship.activeSkill && (c.skillCooldown || 0) <= 0);
+      if (!c || c.busy || c.ended || !c.ship || !c.ship.activeSkill) return false;
+      return this.getUltCharge().ready;
     }
 
     async useActiveShipSkill() {
@@ -825,33 +836,33 @@
         return false;
       }
       const skill = c.ship.activeSkill;
+      const req = skill.killCost || AD.Data.ULT_KILL_REQ || 10;
       c.busy = true;
-      c.skillCooldown = skill.cooldown || 3;
+      this._inUltCast = true;
+      this.run.ultCharge = Math.max(0, (this.run.ultCharge || 0) - req);
       AD.Audio.play('resonance');
 
       const pAnchor = this.stage ? this.stage.getPlayerAnchor() : { x: 220, y: 300 };
       if (this.stage) {
-        this.stage.triggerPlayerCharge(skill.color, 1);
-        this.stage.spawnSigil(pAnchor.x, pAnchor.y, skill.color, 'power', 0.65);
-        this.stage.spawnRing(pAnchor.x, pAnchor.y, skill.color, 130, 0.45, 4);
+        this.stage.triggerPlayerCharge(skill.color, 1.3);
+        this.stage.screenFlash(skill.color, 0.28);
+        this.stage.shake(15, 0.42);
+        this.stage.spawnSigil(pAnchor.x, pAnchor.y, skill.color, 'power', 0.85);
+        this.stage.spawnRing(pAnchor.x, pAnchor.y, skill.color, 220, 0.58, 5);
       }
       this.emitBanner({
         actor: 'player',
-        title: `${skill.icon} 旗舰大招 · ${skill.name}`,
+        title: `${skill.icon} 旗舰终极技 · ${skill.name}`,
         subtitle: skill.desc,
         color: skill.color,
-        duration: 1450
+        duration: 1700
       });
-      this.pushLog('大招', `启动【${skill.name}】— ${skill.desc}`, skill.color);
+      this.pushLog('大招', `消耗 ${req} 击杀充能，释放终极技【${skill.name}】！`, skill.color);
 
       if (skill.id === 'aegis_overdrive') {
-        c.player.energy += 1;
-        this._drawCards(2);
-        c.cardsPlayedThisTurn++;
-        if (c.cardsPlayedThisTurn > this.run.maxCombo) this.run.maxCombo = c.cardsPlayedThisTurn;
-        if (this.stage) this.stage.spawnFloatingText(pAnchor.x, pAnchor.y - 58, '+1⚡ 抽2牌 连击+1', '#38bdf8', 21);
-        const resReq = this.getResonanceThreshold();
-        if (c.cardsPlayedThisTurn >= resReq && !c.resonanceTriggeredThisTurn) {
+        c.player.energy += 2;
+        this._drawCards(3);
+        if (!c.resonanceTriggeredThisTurn) {
           c.resonanceTriggeredThisTurn = true;
           c.player.energy += 1;
           if (this.stage) this.stage.playResonanceBurst();
@@ -861,33 +872,71 @@
             c.player.energy += 1;
           }
         }
+        c.enemies.forEach((e, i) => {
+          if (e.hp <= 0) return;
+          if (this.stage) {
+            const ea = this.stage.getEnemyAnchor(i, c.enemies.length);
+            this.stage.spawnBeam(pAnchor.x + 42, pAnchor.y, ea.x, ea.y, '#38bdf8', 14, 0.36, true);
+          }
+          this._dealDamageToEnemy(e, 18, true);
+        });
+        if (this.stage) this.stage.spawnFloatingText(pAnchor.x, pAnchor.y - 62, '+2⚡ 抽3牌 全屏18伤!', '#38bdf8', 22);
       } else if (skill.id === 'helios_flare') {
-        for (const e of c.enemies) {
+        for (let i = 0; i < c.enemies.length; i++) {
+          const e = c.enemies[i];
           if (e.hp <= 0) continue;
-          e.status.burn = (e.status.burn || 0) + 4;
-          const bDmg = Math.max(1, Math.ceil(e.status.burn * 0.5));
-          const ea = this.stage ? this.stage.getEnemyAnchor(c.enemies.indexOf(e), c.enemies.length) : { x: 700, y: 300 };
-          if (this.stage) this.stage.spawnRing(ea.x, ea.y, '#fb923c', 110, 0.4, 4);
-          this._dealDamageToEnemy(e, bDmg, true);
+          const ea = this.stage ? this.stage.getEnemyAnchor(i, c.enemies.length) : { x: 700, y: 300 };
+          if (this.stage) {
+            this.stage.spawnOrbital(ea.x, ea.y, '#fb923c', 0.56);
+            this.stage.spawnRing(ea.x, ea.y, '#fde047', 145, 0.48, 4.5);
+          }
+          this._dealDamageToEnemy(e, 22, true);
+          if (e.hp > 0) {
+            e.status.burn = (e.status.burn || 0) + 8;
+            this._dealDamageToEnemy(e, e.status.burn, true);
+          }
         }
       } else if (skill.id === 'bastion_fortress') {
-        this._gainPlayerBlock(14, false);
-        c.player.status.thorns = (c.player.status.thorns || 0) + 4;
-        if (this.stage) this.stage.spawnFloatingText(pAnchor.x, pAnchor.y - 62, '+4 反制!', '#2dd4bf', 20);
+        this._gainPlayerBlock(32, false);
+        c.player.status.thorns = (c.player.status.thorns || 0) + 8;
+        c.player.status.retainShield = (c.player.status.retainShield || 0) + 15;
+        const shockDmg = Math.max(8, Math.floor(c.player.block * 0.5));
+        c.enemies.forEach((e, i) => {
+          if (e.hp <= 0) return;
+          if (this.stage) {
+            const ea = this.stage.getEnemyAnchor(i, c.enemies.length);
+            this.stage.spawnBeam(pAnchor.x + 42, pAnchor.y, ea.x, ea.y, '#2dd4bf', 14, 0.34, true);
+          }
+          this._dealDamageToEnemy(e, shockDmg, true);
+        });
+        if (this.stage) this.stage.spawnFloatingText(pAnchor.x, pAnchor.y - 66, `+32盾 +8反制 震荡${shockDmg}!`, '#2dd4bf', 21);
       } else if (skill.id === 'spectre_execute') {
-        c.enemies.forEach(e => {
-          if (e.hp > 0) {
-            this._applyMark(e, 4);
-            e.status.vulnerable = (e.status.vulnerable || 0) + 1;
+        c.enemies.forEach((e, i) => {
+          if (e.hp <= 0) return;
+          this._applyMark(e, 8);
+          e.status.vulnerable = (e.status.vulnerable || 0) + 2;
+          if (this.stage) {
+            const ea = this.stage.getEnemyAnchor(i, c.enemies.length);
+            this.stage.spawnSlash(ea.x, ea.y, '#e879f9', 1.45, -0.5);
+            this.stage.spawnSlash(ea.x, ea.y, '#f43f5e', 1.35, 0.6);
           }
         });
-        c.player.status.nextAtkBonus = (c.player.status.nextAtkBonus || 0) + 8;
-        if (this.stage) this.stage.spawnFloatingText(pAnchor.x, pAnchor.y - 58, '下击 +8 伤!', '#e879f9', 21);
+        for (let hit = 0; hit < 2; hit++) {
+          c.enemies.forEach(e => {
+            if (e.hp > 0) this._dealDamageToEnemy(e, 12 + (e.status.mark || 0), true);
+          });
+          if (hit === 0) await sleep(160);
+        }
+        c.player.status.nextAtkBonus = (c.player.status.nextAtkBonus || 0) + 12;
+        if (this.stage) this.stage.spawnFloatingText(pAnchor.x, pAnchor.y - 62, '死神降临 下击+12!', '#e879f9', 22);
       } else if (skill.id === 'nexus_swarm') {
-        c.player.status.drone = (c.player.status.drone || 0) + 3;
-        if (this.stage) this.stage.spawnFloatingText(pAnchor.x, pAnchor.y - 58, '+3 僚机齐射!', '#34d399', 21);
-        await this._fireDrones(1);
+        c.player.status.drone = (c.player.status.drone || 0) + 6;
+        c.player.energy += 2;
+        if (this.stage) this.stage.spawnFloatingText(pAnchor.x, pAnchor.y - 62, '+6僚机 +2⚡ 双重齐射!', '#34d399', 22);
+        await this._fireDrones(2);
       }
+
+      this._inUltCast = false;
 
       if (c.enemies.every(e => e.hp <= 0)) {
         this.notify();
@@ -906,9 +955,6 @@
       if (!c || c.ended) return;
       c.turn++;
       this.run.turns++;
-      if (c.turn > 1 && (c.skillCooldown || 0) > 0) {
-        c.skillCooldown = Math.max(0, c.skillCooldown - 1);
-      }
 
       const retain = c.player.status.retainShield || 0;
       c.player.block = retain > 0 ? Math.min(c.player.block, retain) : 0;
@@ -1090,6 +1136,27 @@
 
       if (enemy.hp <= 0) {
         this.run.kills++;
+        if (!this._inUltCast) {
+          const ultReq = (this.run.ship && this.run.ship.activeSkill && this.run.ship.activeSkill.killCost)
+            || AD.Data.ULT_KILL_REQ || 10;
+          const prevUlt = this.run.ultCharge || 0;
+          if (prevUlt < ultReq) {
+            this.run.ultCharge = Math.min(ultReq, prevUlt + 1);
+            if (this.stage) {
+              const pa = this.stage.getPlayerAnchor();
+              if (this.run.ultCharge >= ultReq) {
+                AD.Audio.play('resonance');
+                this.stage.spawnRing(pa.x, pa.y, '#fde047', 140, 0.5, 4);
+                this.stage.spawnFloatingText(pa.x, pa.y - 78, '✦ 旗舰大招已充能就绪!', '#fde047', 21);
+              } else {
+                this.stage.spawnFloatingText(pa.x, pa.y - 72, `⚡ 大招充能 ${this.run.ultCharge}/${ultReq}`, '#7dd3fc', 17);
+              }
+            }
+            if (this.run.ultCharge >= ultReq) {
+              this.pushLog('大招', `击杀充能已满 (${ultReq}/${ultReq})，旗舰终极技随时可释放！`, '#fde047');
+            }
+          }
+        }
         if (this.stage) this.stage.playEnemyExplosion(ea.x, ea.y, enemy.def.color);
         AD.Audio.play('explode');
         this.pushLog('击破', `击毁敌舰【${enemy.def.name}】！`, '#fde047');

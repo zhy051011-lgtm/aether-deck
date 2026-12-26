@@ -129,6 +129,8 @@
     neutral: { id: 'neutral', name: '星际中立', short: '中立', color: '#cbd5e1' }
   };
 
+  const ULT_KILL_REQ = 10;
+
   const SHIPS = [
     {
       id: 'aegis',
@@ -145,8 +147,8 @@
       accent: '#818cf8',
       ratings: { atk: 76, def: 70, tempo: 96 },
       activeSkill: {
-        id: 'aegis_overdrive', name: '曲速超频', cooldown: 3, icon: '⚡', color: '#38bdf8',
-        desc: '抽 2 张牌，回复 +1 能量，且本回合连击计数 +1！'
+        id: 'aegis_overdrive', name: '曲速超频', killCost: 10, icon: '⚡', color: '#38bdf8',
+        desc: '回复 +2 能量、抽 3 张牌、直接引爆「星辰谐振」，并对全体造成 18 点光束打击！'
       },
       desc: '高频连击拦截舰，拥有专属 0 费过牌与「星辰谐振」连携卡池，擅长单回合倾泻弹幕！',
       deck: [
@@ -170,8 +172,8 @@
       accent: '#f43f5e',
       ratings: { atk: 98, def: 52, tempo: 74 },
       activeSkill: {
-        id: 'helios_flare', name: '日冕引爆', cooldown: 3, icon: '🔥', color: '#fb923c',
-        desc: '全体施加 4 层灼烧，并立刻引爆所有敌人 50% 灼烧伤害（不减层）！'
+        id: 'helios_flare', name: '日冕天灾', killCost: 10, icon: '🔥', color: '#fb923c',
+        desc: '对全体造成 22 伤并施加 8 层灼烧，随后全额引爆全体灼烧伤害（不减层）！'
       },
       desc: '高风险高爆发热核战舰，专属卡池聚焦灼烧叠加、卖血过载与热核链式爆燃，脆皮但火力恐怖！',
       deck: [
@@ -195,8 +197,8 @@
       accent: '#38bdf8',
       ratings: { atk: 64, def: 99, tempo: 62 },
       activeSkill: {
-        id: 'bastion_fortress', name: '要塞锁定', cooldown: 3, icon: '🛡', color: '#2dd4bf',
-        desc: '立刻展开 +14 点高能护盾，并获得 +4 层反制（荆棘反伤）！'
+        id: 'bastion_fortress', name: '终极要塞', killCost: 10, icon: '🛡', color: '#2dd4bf',
+        desc: '展开 +32 护盾、+8 反制、保盾上限 +15，并对全体造成当前护盾 50% 的震荡伤害！'
       },
       desc: '94 耐久铁壁堡垒，专属保盾、反制荆棘与护盾转伤害卡池，可将厚重护盾化作全屏重炮！',
       deck: [
@@ -220,8 +222,8 @@
       accent: '#f43f5e',
       ratings: { atk: 92, def: 48, tempo: 99 },
       activeSkill: {
-        id: 'spectre_execute', name: '幽影猎杀', cooldown: 3, icon: '🎯', color: '#e879f9',
-        desc: '全体施加 4 层猎杀标记与 1 层易伤，本回合下张攻击伤害 +8！'
+        id: 'spectre_execute', name: '死神降临', killCost: 10, icon: '🎯', color: '#e879f9',
+        desc: '全体施加 8 层标记与 2 层易伤，发动 12×2 全屏暗影瞬斩，本回合下击 +12 伤！'
       },
       desc: '每回合抽 6 牌的超机动玻璃刺客！专属「猎杀标记」让多段连击伤害暴涨，半血处决收割回能！',
       deck: [
@@ -245,8 +247,8 @@
       accent: '#facc15',
       ratings: { atk: 84, def: 82, tempo: 86 },
       activeSkill: {
-        id: 'nexus_swarm', name: '蜂群齐射', cooldown: 3, icon: '✦', color: '#34d399',
-        desc: '部署 +3 层自律僚机，并命令全部现有僚机立刻发动一次额外齐射！'
+        id: 'nexus_swarm', name: '星枢终焉', killCost: 10, icon: '✦', color: '#34d399',
+        desc: '部署 +6 层自律僚机、回复 +2 能量，并指令全部僚机立刻连续发动 2 次毁灭齐射！'
       },
       desc: '唯一开局 4 能量大舰（每回合抽 4 牌），操控自律僚机集群、时间静止与奇点重炮碾压星域！',
       deck: [
@@ -1706,6 +1708,7 @@
     ACTS,
     DIFFICULTIES,
     CLASS_META,
+    ULT_KILL_REQ,
     KEYWORDS,
     STATUS_META,
     POTIONS,

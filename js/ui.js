@@ -619,6 +619,8 @@
       const diffBadgeHtml = diffDef.id > 0
         ? `<span class="hud-diff-badge" style="color:${diffDef.color}">${diffDef.id === 2 ? '☠' : '★'}${diffDef.short}</span>`
         : '';
+      const ultInfo = AD.Game.getUltCharge();
+      const hudUltHtml = `<span class="hud-diff-badge hud-desktop-only" style="color:${ultInfo.ready ? '#fde047' : '#7dd3fc'}" title="每击杀 10 艘敌舰攒满可释放旗舰终极技">⚡大招 ${ultInfo.current}/${ultInfo.max}</span>`;
       const resReq = AD.Game.getResonanceThreshold();
       const combatCombo = inCombat ? AD.Game.combat.cardsPlayedThisTurn : 0;
       const combatRes = inCombat ? AD.Game.combat.resonanceTriggeredThisTurn : false;
@@ -649,6 +651,7 @@
             <div class="hud-stat hud-credits">✦ ${run.credits}</div>
             <div class="hud-floor" style="border-color:${actInfo.color}; color:${actInfo.color}">${actInfo.shortName} ${Math.max(1, run.actFloor || run.floor)}/${run.actMaxFloors || actInfo.layers}</div>
             ${diffBadgeHtml}
+            ${hudUltHtml}
             <div class="potion-belt hud-desktop-only">${potionsHtml}</div>
           </div>
 
@@ -780,7 +783,7 @@
           </div>
           <p class="ship-desc">${s.desc}</p>
           <div class="ship-skill-box" style="border-color:color-mix(in srgb, ${sk.color} 45%, transparent)">
-            <div class="ship-skill-head" style="color:${sk.color}"><span>${sk.icon} 主动大招 · ${sk.name}</span><span>CD ${sk.cooldown}</span></div>
+            <div class="ship-skill-head" style="color:${sk.color}"><span>${sk.icon} 终极技 · ${sk.name}</span><span>击杀${sk.killCost || 10}充能</span></div>
             <div>${sk.desc}</div>
           </div>
           <div class="ship-meta">
@@ -1162,10 +1165,11 @@
       }
 
       const playerBotOffset = Math.round(86 * msc);
-      const sk = c.ship.activeSkill || { name: '超频', icon: '⚡', color: '#38bdf8', cooldown: 3, desc: '' };
-      const skCd = c.skillCooldown || 0;
+      const sk = c.ship.activeSkill || { name: '超频', icon: '⚡', color: '#38bdf8', killCost: 10, desc: '' };
+      const ult = AD.Game.getUltCharge();
+      const ultPct = Math.round((ult.current / ult.max) * 100);
       const skReady = AD.Game.canUseActiveSkill();
-      const skTip = `<div class="tooltip-title" style="color:${sk.color}">${sk.icon} 旗舰主动技能 · ${sk.name}</div><div>${sk.desc}</div><div class="tooltip-kw" style="font-size:11.5px">${skCd > 0 ? `冷却中（还需 ${skCd} 回合）` : '<span style="color:#4ade80">已就绪！点击或按 [Q] 免费释放</span>'}</div>`;
+      const skTip = `<div class="tooltip-title" style="color:${sk.color}">${sk.icon} 旗舰终极技 · ${sk.name}</div><div>${sk.desc}</div><div class="tooltip-kw" style="font-size:11.5px">${ult.ready ? '<span style="color:#4ade80">✦ 能量已满！点击或按 [Q] 免费释放</span>' : `击杀充能：<b>${ult.current} / ${ult.max}</b>（每击杀 ${ult.max} 艘敌舰攒满释放，跨战斗保留）`}</div>`;
 
       this.screenRoot.innerHTML = `
         <div class="combat-layer">
@@ -1200,7 +1204,10 @@
             <div class="mobile-action-bar">
               <div style="display:flex; align-items:center; gap:5px;">
                 <div class="mobile-energy-pill ${c.player.energy <= 0 ? 'empty' : ''}">⚡ ${c.player.energy}/${c.player.maxEnergy}</div>
-                <button class="mobile-skill-btn" id="m-btn-skill" style="--sk-col:${sk.color}" ${!skReady ? 'disabled' : ''}>${sk.icon} ${skCd > 0 ? `CD ${skCd}` : sk.name.slice(0, 2)}</button>
+                <button class="mobile-skill-btn ${skReady ? 'ready' : 'charging'}" id="m-btn-skill" style="--sk-col:${sk.color}">
+                  <span class="mobile-skill-fill" style="width:${ultPct}%"></span>
+                  <span class="mobile-skill-label">${sk.icon} ${ult.ready ? `${sk.name.slice(0, 2)}!` : `${ult.current}/${ult.max}`}</span>
+                </button>
                 <button class="mobile-mini-btn" id="m-btn-draw">抽 ${c.drawPile.length}</button>
                 <button class="mobile-mini-btn" id="m-btn-discard">弃 ${c.discardPile.length}</button>
                 ${c.exhaustPile.length > 0 ? `<button class="mobile-mini-btn" id="m-btn-exhaust">消 ${c.exhaustPile.length}</button>` : ''}
@@ -1213,9 +1220,10 @@
                 <div class="energy-val">${c.player.energy}/${c.player.maxEnergy}</div>
                 <div class="energy-sub">ENERGY</div>
               </div>
-              <button class="ship-skill-btn" id="btn-ship-skill" style="--sk-col:${sk.color}" data-tip="${skTip.replace(/"/g, '&quot;')}" ${!skReady ? 'disabled' : ''}>
+              <button class="ship-skill-btn ${skReady ? 'ready' : 'charging'}" id="btn-ship-skill" style="--sk-col:${sk.color}" data-tip="${skTip.replace(/"/g, '&quot;')}">
                 <span>${sk.icon} ${sk.name}</span>
-                <span style="font-size:10px; color:${skCd > 0 ? '#94a3b8' : '#4ade80'}">${skCd > 0 ? `冷却 ${skCd} 回合` : '就绪 [Q]'}</span>
+                <div class="ult-charge-track"><div class="ult-charge-fill" style="width:${ultPct}%"></div></div>
+                <span style="font-size:10px; color:${ult.ready ? '#fde047' : '#94a3b8'}">${ult.ready ? '✦ 满能释放 [Q]' : `击杀充能 ${ult.current}/${ult.max}`}</span>
               </button>
               <div class="pile-row">
                 <button class="pile-btn" id="btn-draw-pile"><span>${c.drawPile.length}</span>抽牌堆</button>
@@ -1343,10 +1351,21 @@
         comboBar.addEventListener('pointerleave', () => this.hideTooltip());
       }
 
+      const triggerUltClick = () => {
+        if (!AD.Game.canUseActiveSkill()) {
+          const u = AD.Game.getUltCharge();
+          const skDef = c.ship && c.ship.activeSkill;
+          AD.Audio.play('error');
+          this.showToast(`⚡ 【${skDef ? skDef.name : '旗舰大招'}】充能 ${u.current}/${u.max}（每击杀 ${u.max} 艘敌舰攒满释放，跨场保留）`, 2400);
+          return;
+        }
+        this._clearSelection();
+        AD.Game.useActiveShipSkill();
+      };
       const skBtn = this.screenRoot.querySelector('#btn-ship-skill');
-      if (skBtn) skBtn.onclick = () => { this._clearSelection(); AD.Game.useActiveShipSkill(); };
+      if (skBtn) skBtn.onclick = triggerUltClick;
       const mSkBtn = this.screenRoot.querySelector('#m-btn-skill');
-      if (mSkBtn) mSkBtn.onclick = () => { this._clearSelection(); AD.Game.useActiveShipSkill(); };
+      if (mSkBtn) mSkBtn.onclick = triggerUltClick;
 
       const endBtn = this.screenRoot.querySelector('#btn-end-turn');
       if (endBtn) endBtn.onclick = () => { this._clearSelection(); AD.Game.endPlayerTurn(); };

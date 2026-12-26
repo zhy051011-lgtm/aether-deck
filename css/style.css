@@ -3045,7 +3045,7 @@ html, body {
 
 /* Active Flagship Core Skill Button (Desktop + Mobile) */
 .ship-skill-btn {
-  width: 118px;
+  width: 122px;
   padding: 7px 8px;
   border-radius: 12px;
   border: 1.5px solid var(--sk-col, #38bdf8);
@@ -3057,35 +3057,81 @@ html, body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
-  box-shadow: 0 0 18px color-mix(in srgb, var(--sk-col, #38bdf8) 42%, transparent);
+  gap: 3px;
+  box-shadow: 0 0 18px color-mix(in srgb, var(--sk-col, #38bdf8) 45%, transparent);
   transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
 }
 
-.ship-skill-btn:hover:not(:disabled) {
-  transform: translateY(-2px) scale(1.04);
-  box-shadow: 0 0 26px color-mix(in srgb, var(--sk-col, #38bdf8) 72%, transparent);
+.ship-skill-btn.ready {
+  animation: ultPulse 1.6s ease-in-out infinite;
 }
 
-.ship-skill-btn:disabled,
-.mobile-skill-btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
+.ship-skill-btn.charging {
+  opacity: 0.72;
+  border-color: rgba(148, 163, 184, 0.36);
   box-shadow: none;
-  filter: grayscale(0.45);
+}
+
+.ult-charge-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  overflow: hidden;
+}
+
+.ult-charge-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--sk-col, #38bdf8), #fde047);
+  transition: width 0.25s ease;
+}
+
+@keyframes ultPulse {
+  0%, 100% { box-shadow: 0 0 14px color-mix(in srgb, var(--sk-col, #38bdf8) 55%, transparent); }
+  50% { box-shadow: 0 0 28px color-mix(in srgb, var(--sk-col, #38bdf8) 95%, transparent), 0 0 12px rgba(250, 204, 21, 0.65); }
+}
+
+.ship-skill-btn:hover:not(.charging):not(:disabled) {
+  transform: translateY(-2px) scale(1.04);
 }
 
 .mobile-skill-btn {
+  position: relative;
+  overflow: hidden;
   padding: 5px 9px;
   border-radius: 9px;
   border: 1.5px solid var(--sk-col, #38bdf8);
-  background: linear-gradient(135deg, rgba(14, 28, 60, 0.94), rgba(32, 18, 56, 0.94));
+  background: rgba(10, 18, 40, 0.94);
   color: #fff;
   font-size: 11px;
   font-weight: 900;
   cursor: pointer;
   white-space: nowrap;
-  box-shadow: 0 0 12px color-mix(in srgb, var(--sk-col, #38bdf8) 45%, transparent);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--sk-col, #38bdf8) 55%, transparent);
+}
+
+.mobile-skill-btn.ready {
+  animation: ultPulse 1.6s ease-in-out infinite;
+}
+
+.mobile-skill-btn.charging {
+  border-color: rgba(148, 163, 184, 0.42);
+  color: #cbd5e1;
+  box-shadow: none;
+}
+
+.mobile-skill-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--sk-col, #38bdf8) 42%, transparent), color-mix(in srgb, #fde047 36%, transparent));
+  pointer-events: none;
+}
+
+.mobile-skill-label {
+  position: relative;
+  z-index: 1;
 }
 
 .card-class-tag {
