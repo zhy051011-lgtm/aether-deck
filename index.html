@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#040712" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="星渊牌阵" />
+  <meta name="description" content="星渊牌阵 AETHER DECK — Blender 3D 深空星际回合制肉鸽卡牌游戏，支持手机与电脑即开即玩！" />
+  <title>星渊牌阵 · AETHER DECK</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
+  <link rel="apple-touch-icon" href="assets/icon.svg" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <canvas id="space-canvas"></canvas>
+
+  <div id="app">
+    <!-- Persistent Top HUD (visible during run) -->
+    <header id="top-hud" class="top-hud hidden"></header>
+
+    <!-- Main Screen Container -->
+    <main id="screen-root" class="screen-root"></main>
+
+    <!-- Persistent Skill Cast Banner & Flying Card Layer -->
+    <div id="cast-layer" class="cast-layer">
+      <div id="cast-banner" class="cast-banner hidden"></div>
+    </div>
+
+    <!-- Lightweight Toast (Share / Mobile Feedback) -->
+    <div id="toast" class="toast hidden"></div>
+
+    <!-- Floating Keyword / Relic / Potion / Intent Tooltip -->
+    <div id="tooltip" class="tooltip hidden"></div>
+
+    <!-- Modal Overlay (Deck / Piles / Upgrade Compare / Purge / Compendium / Guide) -->
+    <div id="modal-root" class="modal-root hidden"></div>
+  </div>
+
+  <script src="js/audio.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/art.js"></script>
+  <script src="js/canvas.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/ui.js"></script>
+</body>
+</html>

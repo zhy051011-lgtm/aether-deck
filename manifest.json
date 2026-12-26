@@ -1,0 +1,18 @@
+{
+  "name": "星渊牌阵 · AETHER DECK",
+  "short_name": "星渊牌阵",
+  "description": "Blender 3D 深空星际回合制肉鸽卡牌构筑小游戏",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#040712",
+  "theme_color": "#040712",
+  "icons": [
+    {
+      "src": "assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
