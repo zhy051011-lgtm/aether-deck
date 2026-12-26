@@ -385,6 +385,7 @@
       this.lastCloudError = '';
       this.onAccountChange = () => {};
       this._cloudSaveTimer = null;
+      this._deletedUids = new Set();
     }
 
     _loadStore() {
@@ -402,7 +403,21 @@
     }
 
     _saveStore() {
-      try { localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(this.store)); } catch (e) {}
+      try {
+        // Multi-tab merge safety: preserve accounts added in another browser tab
+        const raw = localStorage.getItem(ACCOUNTS_KEY);
+        if (raw) {
+          const latest = JSON.parse(raw);
+          if (latest && latest.accounts && typeof latest.accounts === 'object') {
+            Object.keys(latest.accounts).forEach(uid => {
+              if (!this.store.accounts[uid] && !this._deletedUids.has(uid)) {
+                this.store.accounts[uid] = latest.accounts[uid];
+              }
+            });
+          }
+        }
+        localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(this.store));
+      } catch (e) {}
     }
 
     _loadLeaderboard() {
@@ -561,6 +576,7 @@
       const account = {
         uid,
         code,
+        cloudSecret: randomHex(16),
         username: check.clean,
         avatarShip: ['aegis', 'helios', 'bastion'].includes(avatarShip) ? avatarShip : 'aegis',
         motto: String(motto || '').trim().slice(0, 32) || '星辰大海，牌阵为锋',
@@ -664,6 +680,7 @@
 
     deleteAccount(uid) {
       if (!this.store.accounts[uid]) return false;
+      this._deletedUids.add(uid);
       delete this.store.accounts[uid];
       try { localStorage.removeItem(SAVE_PREFIX + uid); } catch (e) {}
       if (this.store.activeUid === uid) {
@@ -707,7 +724,8 @@
 
     saveRunPayload(payload) {
       try {
-        localStorage.setItem(this.getSaveKey(), JSON.stringify(payload));
+        const ownerUid = (payload && payload.ownerUid) ? payload.ownerUid : null;
+        localStorage.setItem(this.getSaveKey(ownerUid), JSON.stringify(payload));
       } catch (e) {}
       if (this.isCloudEnabled()) {
         clearTimeout(this._cloudSaveTimer);
@@ -833,6 +851,7 @@
         acc: {
           uid: acc.uid,
           code: acc.code,
+          cloudSecret: acc.cloudSecret || randomHex(16),
           username: acc.username,
           avatarShip: acc.avatarShip,
           motto: acc.motto,
@@ -875,6 +894,7 @@
         const restored = {
           uid,
           code,
+          cloudSecret: inc.cloudSecret || (existing && existing.cloudSecret) || randomHex(16),
           username: String(inc.username).slice(0, 14),
           avatarShip: ['aegis', 'helios', 'bastion'].includes(inc.avatarShip) ? inc.avatarShip : 'aegis',
           motto: String(inc.motto || '星辰大海，牌阵为锋').slice(0, 32),
@@ -904,7 +924,8 @@
 
         let hasRunSave = false;
         if (data.save && data.save.run) {
-          localStorage.setItem(SAVE_PREFIX + uid, JSON.stringify(data.save));
+          const stampedSave = Object.assign({}, data.save, { ownerUid: uid });
+          localStorage.setItem(SAVE_PREFIX + uid, JSON.stringify(stampedSave));
           hasRunSave = true;
         }
         // Import their best history entries into leaderboard
@@ -1127,10 +1148,19 @@
       return ct.includes('application/json') ? res.json() : null;
     }
 
+    _ensureCloudSecret(acc) {
+      if (!acc) return '';
+      if (!acc.cloudSecret) {
+        acc.cloudSecret = randomHex(16);
+        this._saveStore();
+      }
+      return acc.cloudSecret;
+    }
+
     async testCloudConnection() {
       try {
         this.cloudStatus = 'syncing';
-        await this._sbFetch('leaderboard_entries?select=id&limit=1');
+        await this._sbFetch('public_leaderboard?select=id&limit=1');
         this.cloudStatus = 'synced';
         this.lastCloudError = '';
         return { ok: true };
@@ -1146,21 +1176,25 @@
       if (!this.isCloudEnabled() || !acc || acc.isGuest) return false;
       try {
         this.cloudStatus = 'syncing';
-        await this._sbFetch('profiles?on_conflict=uid', {
+        const res = await this._sbFetch('rpc/rpc_upsert_profile', {
           method: 'POST',
-          prefer: 'resolution=merge-duplicates,return=minimal',
           body: {
-            uid: acc.uid,
-            commander_code: acc.code,
-            username: acc.username,
-            avatar_ship: acc.avatarShip,
-            motto: acc.motto,
-            xp: acc.xp || 0,
-            achievements: acc.achievements || [],
-            stats: acc.stats || defaultStats(),
-            updated_at: new Date().toISOString()
+            p_uid: acc.uid,
+            p_secret: this._ensureCloudSecret(acc),
+            p_commander_code: acc.code,
+            p_username: acc.username,
+            p_avatar_ship: acc.avatarShip,
+            p_motto: acc.motto,
+            p_xp: acc.xp || 0,
+            p_achievements: acc.achievements || [],
+            p_stats: acc.stats || defaultStats()
           }
         });
+        if (res && res.ok === false) {
+          this.cloudStatus = 'error';
+          this.lastCloudError = res.error || 'SYNC_REJECTED';
+          return false;
+        }
         this.cloudStatus = 'synced';
         return true;
       } catch (e) {
@@ -1173,14 +1207,15 @@
     async syncSaveToCloud(payload) {
       const acc = this.getActiveAccount();
       if (!this.isCloudEnabled() || !acc || acc.isGuest) return false;
+      if (payload && payload.ownerUid && payload.ownerUid !== acc.uid) return false;
       try {
-        await this._sbFetch('cloud_saves?on_conflict=uid', {
+        await this._sbFetch('rpc/rpc_save_run', {
           method: 'POST',
-          prefer: 'resolution=merge-duplicates,return=minimal',
           body: {
-            uid: acc.uid,
-            save_data: payload,
-            updated_at: new Date().toISOString()
+            p_uid: acc.uid,
+            p_secret: this._ensureCloudSecret(acc),
+            p_save_data: payload,
+            p_client_saved_at: (payload && payload.savedAt) ? payload.savedAt : Date.now()
           }
         });
         this.cloudStatus = 'synced';
@@ -1192,27 +1227,25 @@
     }
 
     async submitRunToCloud(entry) {
-      if (!this.isCloudEnabled() || !entry) return false;
+      const acc = this.getActiveAccount();
+      if (!this.isCloudEnabled() || !entry || !acc || acc.isGuest || entry.uid !== acc.uid) return false;
       try {
-        await this._sbFetch('leaderboard_entries', {
+        await this._sbFetch('rpc/rpc_submit_leaderboard', {
           method: 'POST',
-          prefer: 'return=minimal',
           body: {
-            id: entry.id,
-            uid: entry.uid,
-            commander_code: entry.code,
-            username: entry.username,
-            ship_id: entry.shipId,
-            rank_title: entry.rankTitle,
-            cleared: entry.cleared,
-            act_reached: entry.actReached,
-            floor_reached: entry.floorReached,
-            turns: entry.turns,
-            max_combo: entry.maxCombo,
-            kills: entry.kills,
-            deck_size: entry.deckSize,
-            relic_count: entry.relicCount,
-            score: entry.score
+            p_id: entry.id,
+            p_uid: acc.uid,
+            p_secret: this._ensureCloudSecret(acc),
+            p_ship_id: entry.shipId,
+            p_rank_title: entry.rankTitle,
+            p_cleared: !!entry.cleared,
+            p_act_reached: entry.actReached,
+            p_floor_reached: entry.floorReached,
+            p_turns: entry.turns,
+            p_max_combo: entry.maxCombo,
+            p_kills: entry.kills,
+            p_deck_size: entry.deckSize,
+            p_relic_count: entry.relicCount
           }
         });
         this.cloudStatus = 'synced';
@@ -1227,15 +1260,16 @@
       if (!this.isCloudEnabled()) return { ok: false, error: '未连接云端数据库' };
       try {
         this.cloudStatus = 'syncing';
-        const rows = await this._sbFetch('leaderboard_entries?select=*&order=score.desc&limit=100');
+        const rows = await this._sbFetch('public_leaderboard?select=*&order=score.desc&limit=100');
         if (Array.isArray(rows)) {
           const active = this.getActiveAccount();
           const map = new Map(this.leaderboard.map(r => [r.id, r]));
           rows.forEach(r => {
+            const isMine = !!(active && r.commander_code === active.code);
             map.set(r.id, {
               id: r.id,
-              uid: r.uid,
-              code: r.commander_code || uidToCode(r.uid),
+              uid: isMine ? active.uid : ('pub_' + (r.crest_seed || r.commander_code)),
+              code: r.commander_code,
               username: r.username,
               avatarShip: r.ship_id || 'aegis',
               shipId: r.ship_id || 'aegis',
@@ -1249,7 +1283,7 @@
               deckSize: r.deck_size || 12,
               relicCount: r.relic_count || 1,
               score: r.score || 0,
-              source: (active && active.uid === r.uid) ? 'self' : 'cloud',
+              source: isMine ? 'self' : 'cloud',
               createdAt: r.created_at ? Date.parse(r.created_at) : Date.now()
             });
           });

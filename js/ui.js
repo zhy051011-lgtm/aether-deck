@@ -716,12 +716,16 @@
         combat: '⚔ 战斗中', map: '🗺 星图航线', shop: '◈ 黑市空间港',
         rest: '🛰 空间站整备', reward: '🎁 战利品回收', act_clear: '👑 大关突破奖励', event: '✦ 深空奇点'
       };
+      const activeAccForResume = AD.Account ? AD.Account.getActiveAccount() : null;
+      const resumeOwnerTag = activeAccForResume
+        ? ` · 专属归属：${AD.Account.escapeHtml(activeAccForResume.username)} (#${AD.Account.escapeHtml(activeAccForResume.code)})`
+        : '';
       const resumeHtml = saved ? `
         <div class="resume-card">
           <div class="resume-info">
             <div class="resume-thumb">${AD.Art.ship3DHtml(saved.ship.id, saved.ship.name)}</div>
             <div>
-              <div style="font-size:11px; font-weight:800; color:#34d399; letter-spacing:1.5px;">💾 检测到自动存档 · ${screenLabelMap[saved.screen] || '航行中'}</div>
+              <div style="font-size:11px; font-weight:800; color:#34d399; letter-spacing:1.2px;">💾 独立自动存档 · ${screenLabelMap[saved.screen] || '航行中'}${resumeOwnerTag}</div>
               <div style="font-size:16px; font-weight:900; color:${saved.ship.color}; margin-top:2px;">${saved.ship.name}</div>
               <div class="resume-meta-row">
                 <span style="color:#7dd3fc"><b>${saved.actShortName}</b> ${saved.actFloor}/${saved.actMaxFloors}层</span>
@@ -2319,9 +2323,14 @@
             同步口令采用 SHA-256 防伪校验，完整打包你的 <b>唯一星徽、编号、军衔勋章、历史战绩</b> 以及 <b>当前打到一半的战局存档</b>。
           </div>
 
+          <div class="acct-error" style="line-height:1.55;">
+            🔒 <b>防串号安全提醒</b>：同步口令相当于你的<b>个人账号私钥</b>，仅用于发给自己换手机恢复进度，<b>切勿发到微信群里</b>！<br>
+            若想发微信群和朋友比拼战绩，请点「🏆 排行榜 → 复制我的最佳战绩发群PK」（仅公开战绩，绝不泄露存档）。
+          </div>
+
           ${acc ? `
           <div class="acct-form-card">
-            <div class="acct-form-title"><span>📤 导出我的账号与进度（发到微信“文件传输助手”）</span></div>
+            <div class="acct-form-title"><span>📤 导出我的账号与进度（仅发给自己“文件传输助手”）</span></div>
             <textarea class="acct-textarea selectable-text" id="sync-export-box" readonly>${esc(syncCode)}</textarea>
             <button type="button" class="btn-continue" id="btn-copy-sync" style="width:100%; padding:10px 16px;">📋 一键复制星渊同步口令</button>
           </div>

@@ -84,6 +84,8 @@
         if (!raw) return null;
         const data = JSON.parse(raw);
         if (!data || !data.run || !data.run.shipId) return null;
+        const activeAcc = (AD.Account && AD.Account.getActiveAccount) ? AD.Account.getActiveAccount() : null;
+        if (data.ownerUid && activeAcc && data.ownerUid !== activeAcc.uid) return null;
         const ship = AD.Data.SHIPS.find(s => s.id === data.run.shipId) || AD.Data.SHIPS[0];
         const act = data.run.act || 1;
         const actInfo = AD.Data.ACTS[act] || AD.Data.ACTS[1];
@@ -120,8 +122,10 @@
       if (!this.run || this.screen === 'title' || this.screen === 'victory' || this.screen === 'defeat') return;
       try {
         const r = this.run;
+        const activeAcc = (AD.Account && AD.Account.getActiveAccount) ? AD.Account.getActiveAccount() : null;
         const payload = {
           version: 2,
+          ownerUid: activeAcc ? activeAcc.uid : null,
           savedAt: Date.now(),
           screen: this.screen,
           run: {
@@ -232,6 +236,8 @@
         if (!raw) return false;
         const data = JSON.parse(raw);
         if (!data || !data.run) return false;
+        const activeAcc = (AD.Account && AD.Account.getActiveAccount) ? AD.Account.getActiveAccount() : null;
+        if (data.ownerUid && activeAcc && data.ownerUid !== activeAcc.uid) return false;
         const r = data.run;
         const ship = AD.Data.SHIPS.find(s => s.id === r.shipId) || AD.Data.SHIPS[0];
 
