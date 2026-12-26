@@ -24,6 +24,7 @@
       this.run = null;
       this.combat = null;
       this.reward = null;
+      this.actClear = null;
       this.shop = null;
       this.currentEvent = null;
       this.stage = null;
@@ -38,7 +39,7 @@
     }
 
     _loadStats() {
-      const def = { runs: 0, wins: 0, bestFloor: 0, bestCombo: 0 };
+      const def = { runs: 0, wins: 0, bestFloor: 0, bestAct: 1, bestCombo: 0 };
       try {
         const raw = localStorage.getItem(STATS_KEY);
         if (raw) return Object.assign(def, JSON.parse(raw));
@@ -61,13 +62,19 @@
         const data = JSON.parse(raw);
         if (!data || !data.run || !data.run.shipId) return null;
         const ship = AD.Data.SHIPS.find(s => s.id === data.run.shipId) || AD.Data.SHIPS[0];
+        const act = data.run.act || 1;
+        const actInfo = AD.Data.ACTS[act] || AD.Data.ACTS[1];
         return {
           ship,
           hp: data.run.hp,
           maxHp: data.run.maxHp,
           credits: data.run.credits,
+          act,
+          actShortName: actInfo.shortName,
+          actFloor: Math.max(1, data.run.actFloor || data.run.floor || 1),
+          actMaxFloors: data.run.actMaxFloors || actInfo.layers,
           floor: Math.max(1, data.run.floor || 1),
-          totalFloors: data.run.totalFloors || 10,
+          totalFloors: 33,
           deckCount: (data.run.deck || []).length,
           relicCount: (data.run.relics || []).length,
           screen: data.screen || 'map',
@@ -87,11 +94,15 @@
       try {
         const r = this.run;
         const payload = {
-          version: 1,
+          version: 2,
           savedAt: Date.now(),
           screen: this.screen,
           run: {
             shipId: r.ship.id,
+            act: r.act || 1,
+            totalActs: r.totalActs || 4,
+            actFloor: r.actFloor || 0,
+            actMaxFloors: r.actMaxFloors || 10,
             hp: (this.screen === 'combat' && this.combat) ? this.combat.player.hp : r.hp,
             maxHp: r.maxHp,
             credits: r.credits,
@@ -115,7 +126,7 @@
           payload.combat = {
             nodeId: c.node.id,
             enemies: c.enemies.map(e => ({
-              uid: e.uid, id: e.id, hp: e.hp, maxHp: e.maxHp, block: e.block,
+              uid: e.uid, id: e.id, hp: e.hp, maxHp: e.maxHp, block: e.block, phase2: !!e.phase2,
               status: Object.assign({}, e.status),
               intent: e.intent ? Object.assign({}, e.intent) : null
             })),
@@ -147,6 +158,19 @@
             healMsg: rw.healMsg,
             cards: rw.cards.map(x => ({ uid: x.uid, id: x.id, upgraded: !!x.upgraded })),
             cardTaken: rw.cardTaken
+          };
+        } else if (this.screen === 'act_clear' && this.actClear) {
+          const ac = this.actClear;
+          payload.actClear = {
+            clearedAct: ac.clearedAct,
+            nextAct: ac.nextAct,
+            bossName: ac.bossName,
+            credits: ac.credits,
+            healAmt: ac.healAmt,
+            bossRelicIds: ac.bossRelics.map(x => x.id),
+            relicPickedId: ac.relicPicked ? ac.relicPicked.id : null,
+            rareCards: ac.rareCards.map(x => ({ uid: x.uid, id: x.id, upgraded: !!x.upgraded })),
+            cardResolved: !!ac.cardResolved
           };
         } else if (this.screen === 'shop' && this.shop) {
           const sh = this.shop;
@@ -184,8 +208,14 @@
         const byLayer = Array.from({ length: maxLayer + 1 }, () => []);
         nodes.forEach(n => byLayer[n.layer].push(n));
 
+        const act = r.act || 1;
+        const actInfo = AD.Data.ACTS[act] || AD.Data.ACTS[1];
         this.run = {
           ship,
+          act,
+          totalActs: 4,
+          actFloor: r.actFloor != null ? r.actFloor : (r.floor || 0),
+          actMaxFloors: r.actMaxFloors || actInfo.layers,
           hp: r.hp,
           maxHp: r.maxHp,
           credits: r.credits,
@@ -195,7 +225,7 @@
           map: { nodes, byLayer },
           currentNodeId: r.currentNodeId,
           floor: r.floor || 0,
-          totalFloors: r.totalFloors || 10,
+          totalFloors: 33,
           seenEvents: r.seenEvents || [],
           kills: r.kills || 0,
           turns: r.turns || 0,
@@ -208,6 +238,7 @@
         }
         this.combat = null;
         this.reward = null;
+        this.actClear = null;
         this.shop = null;
         this.currentEvent = null;
 
@@ -219,7 +250,7 @@
             ship,
             enemies: cs.enemies.map(e => ({
               uid: e.uid, id: e.id, def: AD.Data.ENEMIES[e.id],
-              hp: e.hp, maxHp: e.maxHp, block: e.block,
+              hp: e.hp, maxHp: e.maxHp, block: e.block, phase2: !!e.phase2,
               status: e.status || {}, intent: e.intent || null
             })),
             player: cs.player,
@@ -255,6 +286,21 @@
             cardTaken: rw.cardTaken
           };
           this.screen = 'reward';
+        } else if (data.screen === 'act_clear' && data.actClear) {
+          const ac = data.actClear;
+          this.actClear = {
+            clearedAct: ac.clearedAct,
+            nextAct: ac.nextAct,
+            bossName: ac.bossName,
+            credits: ac.credits,
+            healAmt: ac.healAmt,
+            bossRelics: (ac.bossRelicIds || []).map(id => AD.Data.RELICS[id]).filter(Boolean),
+            relicPicked: ac.relicPickedId ? AD.Data.RELICS[ac.relicPickedId] : null,
+            rareCards: ac.rareCards || [],
+            cardResolved: !!ac.cardResolved
+          };
+          if (AD.Data.syncUidSeq) AD.Data.syncUidSeq(this.actClear.rareCards);
+          this.screen = 'act_clear';
         } else if (data.screen === 'shop' && data.shop) {
           const sh = data.shop;
           this.shop = {
@@ -287,6 +333,7 @@
     notify() {
       this.saveRunState();
       if (this.stage) {
+        this.stage.setActTheme(this.run ? (this.run.act || 1) : 1);
         this.stage.setMode(this.screen === 'combat' ? 'combat' : this.screen, this.combat);
       }
       this.onUpdate();
@@ -312,16 +359,20 @@
       const potions = [ship.starterPotion || null, null, null];
       this.run = {
         ship,
+        act: 1,
+        totalActs: 4,
+        actFloor: 0,
+        actMaxFloors: 10,
         hp: ship.hp,
         maxHp: ship.hp,
         credits: 60,
         relics: [ship.relicId],
         potions,
         deck,
-        map: this.generateStarMap(),
+        map: this.generateStarMap(1),
         currentNodeId: null,
         floor: 0,
-        totalFloors: 10,
+        totalFloors: 33,
         seenEvents: [],
         kills: 0,
         turns: 0,
@@ -332,6 +383,7 @@
       this._saveStats();
       this.combat = null;
       this.reward = null;
+      this.actClear = null;
       this.shop = null;
       this.currentEvent = null;
       this.screen = 'map';
@@ -339,8 +391,14 @@
       this.notify();
     }
 
-    generateStarMap() {
-      // 10 rich layers (0..9) ending in Void Leviathan Boss!
+    generateStarMap(actNum = 1) {
+      if (actNum === 4) {
+        const n0 = { id: 'A4_L0_C0', layer: 0, col: 0, type: 'rest', x: 0.5, y: 0.80, next: ['A4_L1_C0'], visited: false };
+        const n1 = { id: 'A4_L1_C0', layer: 1, col: 0, type: 'shop', x: 0.5, y: 0.50, next: ['A4_L2_C0'], visited: false };
+        const n2 = { id: 'A4_L2_C0', layer: 2, col: 0, type: 'boss', x: 0.5, y: 0.20, next: [], visited: false };
+        return { nodes: [n0, n1, n2], byLayer: [[n0], [n1], [n2]] };
+      }
+
       const layerSchemas = [
         ['combat', 'combat', 'combat'],
         ['combat', 'event', 'combat'],
@@ -363,7 +421,7 @@
         const row = [];
         const count = shuffled.length;
         for (let col = 0; col < count; col++) {
-          const id = `L${layer}_C${col}`;
+          const id = `A${actNum}_L${layer}_C${col}`;
           const x = count === 1 ? 0.5 : (0.2 + (col / (count - 1)) * 0.6);
           const jitterX = count === 1 ? 0 : (Math.random() - 0.5) * 0.05;
           const node = {
@@ -434,9 +492,15 @@
 
       node.visited = true;
       this.run.currentNodeId = node.id;
-      this.run.floor = node.layer + 1;
+      this.run.actFloor = node.layer + 1;
+      const baseOffset = ((this.run.act || 1) - 1) * 10;
+      this.run.floor = baseOffset + this.run.actFloor;
       if (this.run.floor > this.stats.bestFloor) {
         this.stats.bestFloor = this.run.floor;
+        this._saveStats();
+      }
+      if ((this.run.act || 1) > (this.stats.bestAct || 1)) {
+        this.stats.bestAct = this.run.act;
         this._saveStats();
       }
       AD.Audio.play('click');
@@ -561,7 +625,8 @@
 
     // === COMBAT ===
     _pickEncounter(node) {
-      const enc = AD.Data.ENCOUNTERS;
+      const actKey = 'act' + (this.run ? (this.run.act || 1) : 1);
+      const enc = AD.Data.ENCOUNTERS[actKey] || AD.Data.ENCOUNTERS.act1;
       let pool = enc.early;
       if (node.type === 'boss') pool = enc.boss;
       else if (node.type === 'elite') pool = enc.elite;
@@ -573,7 +638,7 @@
 
     _spawnEnemy(enemyId, layer = 0) {
       const def = AD.Data.ENEMIES[enemyId];
-      const hpBonus = (!def.boss && !def.elite && layer >= 4) ? Math.floor((layer - 3) * 4) : 0;
+      const hpBonus = (!def.boss && !def.elite && layer >= 4) ? Math.floor((layer - 3) * 5) : 0;
       const maxHp = def.maxHp + hpBonus;
       return {
         uid: this._enemyUid++,
@@ -582,6 +647,7 @@
         hp: maxHp,
         maxHp,
         block: 0,
+        phase2: false,
         status: {},
         intent: null
       };
@@ -591,6 +657,7 @@
       const enemies = this._pickEncounter(node);
       const drawPile = shuffle(this.run.deck.map(c => Object.assign({}, c)));
       const ship = this.run.ship;
+      const maxEnergy = ship.energy + (this.hasRelic('antimatter_reactor') ? 1 : 0);
 
       this.combat = {
         node,
@@ -600,8 +667,8 @@
           hp: this.run.hp,
           maxHp: this.run.maxHp,
           block: 0,
-          energy: ship.energy,
-          maxEnergy: ship.energy,
+          energy: maxEnergy,
+          maxEnergy,
           status: {}
         },
         drawPile,
@@ -637,6 +704,10 @@
       this.startPlayerTurn();
     }
 
+    getResonanceThreshold() {
+      return this.hasRelic('perpetual_matrix') ? 3 : 4;
+    }
+
     startPlayerTurn() {
       const c = this.combat;
       if (!c || c.ended) return;
@@ -653,16 +724,32 @@
       delete c.player.status.doubleAtk;
 
       c.player.energy = c.player.maxEnergy;
+      if (c.player.status.nextEnergy > 0) {
+        c.player.energy += c.player.status.nextEnergy;
+        this.pushLog('蓄能', `时间静止生效：额外获得 +${c.player.status.nextEnergy} 能量`, '#38bdf8');
+        delete c.player.status.nextEnergy;
+      }
       if (c.turn === 1 && this.hasRelic('warp_engine')) {
         c.player.energy += 1;
         this.pushLog('遗物', '跃迁引擎：首回合 +1 能量', '#a855f7');
       }
 
-      let drawCount = 5;
+      let drawCount = 5 + (this.hasRelic('hyper_astrolabe') ? 1 : 0);
       if (c.turn === 1 && this.hasRelic('star_core')) {
         this._gainPlayerBlock(6, true);
         drawCount += 1;
         this.pushLog('遗物', '星核电池：+6 护盾，额外抽 1 牌', '#38bdf8');
+      }
+      if (c.turn === 1 && this.hasRelic('hyper_astrolabe')) {
+        this._gainPlayerBlock(10, true);
+      }
+      if (this.hasRelic('stellar_forge')) {
+        c.player.status.strength = (c.player.status.strength || 0) + 1;
+        this._gainPlayerBlock(5, true);
+      }
+      if (c.turn <= 2 && this.hasRelic('quantum_duplicator')) {
+        c.player.status.doubleAtk = (c.player.status.doubleAtk || 0) + 1;
+        this.pushLog('遗物', '量子复制仪：本回合首张攻击牌双发！', '#e879f9');
       }
 
       c.enemies.forEach(e => {
@@ -760,11 +847,50 @@
         this._damagePlayer(enemy.status.thorns, enemy, true);
       }
 
+      // Ultimate Boss (Omega Sovereign) Phase 2 Awakening at <= 50% HP!
+      if (enemy.def.ultimateBoss && !enemy.phase2 && enemy.hp > 0 && enemy.hp <= Math.floor(enemy.maxHp * 0.5)) {
+        enemy.phase2 = true;
+        delete enemy.status.weak;
+        delete enemy.status.vulnerable;
+        enemy.status.strength = (enemy.status.strength || 0) + 4;
+        enemy.block += 35;
+        enemy.intent = enemy.def.plan(enemy, c.turn, c);
+        if (c.enemies.filter(x => x.hp > 0).length < 3) {
+          c.enemies.push(this._spawnEnemy('void_drone', 9));
+        }
+        AD.Audio.play('resonance');
+        if (this.stage) {
+          this.stage.screenFlash('#f43f5e', 0.35);
+          this.stage.shake(18, 0.45);
+          this.stage.spawnRing(ea.x, ea.y, '#facc15', 220, 0.7, 5);
+          this.stage.spawnFloatingText(ea.x, ea.y - 68, '⚠ 二阶段觉醒!', '#fde047', 26);
+        }
+        this.emitBanner({
+          actor: 'enemy',
+          title: '⚠ 创世欧米茄 · 二阶段觉醒！',
+          subtitle: '奇点重塑！净化负面状态 · +4 火力 · +35 护盾 · 召唤虚空节点！',
+          color: '#f43f5e',
+          duration: 2100
+        });
+        this.pushLog('觉醒', '创世欧米茄进入二阶段！火力+4，护盾+35，召唤虚空节点！', '#f43f5e');
+      }
+
       if (enemy.hp <= 0) {
         this.run.kills++;
         if (this.stage) this.stage.playEnemyExplosion(ea.x, ea.y, enemy.def.color);
         AD.Audio.play('explode');
         this.pushLog('击破', `击毁敌舰【${enemy.def.name}】！`, '#fde047');
+        if (this.hasRelic('void_siphon') && c.player.hp > 0) {
+          const heal = Math.min(c.player.maxHp - c.player.hp, 6);
+          if (heal > 0) {
+            c.player.hp += heal;
+            this.run.hp = c.player.hp;
+            if (this.stage) {
+              const pa = this.stage.getPlayerAnchor();
+              this.stage.spawnFloatingText(pa.x, pa.y - 54, `吞噬 +${heal}❤`, '#34d399', 19);
+            }
+          }
+        }
         if (enemy.def.boss) {
           c.enemies.forEach((other, oi) => {
             if (other !== enemy && other.hp > 0) {
@@ -960,6 +1086,9 @@
         }
 
         if (def.block) this._gainPlayerBlock(def.block, false);
+        if (def.doubleBlock && c.player.block > 0) {
+          this._gainPlayerBlock(c.player.block, false);
+        }
 
         if (def.heal) {
           const gained = Math.min(c.player.maxHp - c.player.hp, def.heal);
@@ -993,8 +1122,19 @@
             let killed = false;
             for (let h = 0; h < hits; h++) {
               if (targetEnemy.hp <= 0) break;
+              const hpBefore = targetEnemy.hp;
               const dmg = AD.Data.calcCardDamage(def.dmg || 0, snapshot, targetEnemy, def);
               if (this._dealDamageToEnemy(targetEnemy, dmg, false)) killed = true;
+              const hpDealt = Math.max(0, hpBefore - targetEnemy.hp);
+              if (def.onHitBlock) this._gainPlayerBlock(def.onHitBlock, false);
+              if (def.lifesteal && hpDealt > 0) {
+                const healAmt = Math.min(c.player.maxHp - c.player.hp, Math.ceil(hpDealt * def.lifesteal));
+                if (healAmt > 0) {
+                  c.player.hp += healAmt;
+                  this.run.hp = c.player.hp;
+                  if (this.stage) this.stage.spawnFloatingText(pAnchor.x, pAnchor.y - 54, `虹吸 +${healAmt}❤`, '#34d399', 20);
+                }
+              }
               if (hits > 1 && h < hits - 1) {
                 await sleep(130);
                 if (this.stage) this.stage.playCardVfx(def.vfx, pAnchor, targetAnchor, false, []);
@@ -1060,6 +1200,22 @@
         if (def.doubleAtk) c.player.status.doubleAtk = (c.player.status.doubleAtk || 0) + def.doubleAtk;
         if (def.retainShield) c.player.status.retainShield = Math.max(c.player.status.retainShield || 0, def.retainShield);
         if (def.resonanceCore) c.player.status.resonanceCore = (c.player.status.resonanceCore || 0) + def.resonanceCore;
+        if (def.nextEnergy) c.player.status.nextEnergy = (c.player.status.nextEnergy || 0) + def.nextEnergy;
+        if (def.burnAura) c.player.status.burnAura = (c.player.status.burnAura || 0) + def.burnAura;
+        if (def.attackLaser) c.player.status.attackLaser = (c.player.status.attackLaser || 0) + def.attackLaser;
+
+        if (def.type === 'attack' && (c.player.status.attackLaser || 0) > 0) {
+          const alive = c.enemies.filter(e => e.hp > 0);
+          if (alive.length) {
+            const randE = alive[Math.floor(Math.random() * alive.length)];
+            const rIdx = c.enemies.indexOf(randE);
+            if (this.stage) {
+              const rea = this.stage.getEnemyAnchor(rIdx, c.enemies.length);
+              this.stage.spawnBeam(pAnchor.x + 25, pAnchor.y - 30, rea.x, rea.y, '#f43f5e', 5, 0.2);
+            }
+            this._dealDamageToEnemy(randE, c.player.status.attackLaser, true);
+          }
+        }
 
         if (castNum < casts - 1) {
           this.notify();
@@ -1083,19 +1239,21 @@
         AD.Audio.play('buff');
       }
 
-      if (c.cardsPlayedThisTurn >= 4 && !c.resonanceTriggeredThisTurn) {
+      const resReq = this.getResonanceThreshold();
+      if (c.cardsPlayedThisTurn >= resReq && !c.resonanceTriggeredThisTurn) {
         c.resonanceTriggeredThisTurn = true;
         c.player.energy += 1;
         AD.Audio.play('resonance');
         if (this.stage) this.stage.playResonanceBurst();
+        if (this.hasRelic('perpetual_matrix')) this._drawCards(1);
         this.emitBanner({
           actor: 'system',
           title: '✦ 星辰谐振爆发！',
-          subtitle: '单回合 4 连击达成 · 立即回复 +1 能量' + (this.hasRelic('pulse_amp') ? ' + 全体 9 点冲击伤害！' : ''),
+          subtitle: `单回合 ${resReq} 连击达成 · 立即回复 +1 能量` + (this.hasRelic('perpetual_matrix') ? ' + 抽 1 牌' : '') + (this.hasRelic('pulse_amp') ? ' + 全体 9 伤！' : ''),
           color: '#fde047',
           duration: 1350
         });
-        this.pushLog('谐振', '触发「星辰谐振」回复 +1 能量！', '#fde047');
+        this.pushLog('谐振', `触发「星辰谐振」(${resReq}连) 回复 +1 能量！`, '#fde047');
 
         if (c.player.status.resonanceCore > 0) {
           this._drawCards(c.player.status.resonanceCore);
@@ -1154,6 +1312,13 @@
           this.notify();
           await sleep(280);
         }
+      }
+
+      if ((c.player.status.burnAura || 0) > 0) {
+        c.enemies.forEach(e => {
+          if (e.hp > 0) e.status.burn = (e.status.burn || 0) + c.player.status.burnAura;
+        });
+        this.pushLog('聚变炉', `全体敌舰施加 +${c.player.status.burnAura} 灼烧`, '#fb923c');
       }
 
       let burnedAny = false;
@@ -1370,16 +1535,41 @@
       AD.Audio.play('victory');
 
       if (c.node.type === 'boss') {
-        this.stats.wins++;
-        this._saveStats();
-        this.clearSavedRun();
-        this.screen = 'victory';
+        if ((this.run.act || 1) >= 4) {
+          this.stats.wins++;
+          this.stats.bestAct = 4;
+          this._saveStats();
+          this.clearSavedRun();
+          this.screen = 'victory';
+          this.notify();
+          return;
+        }
+        const clearedAct = this.run.act || 1;
+        const healAmt = Math.min(this.run.maxHp - this.run.hp, Math.max(Math.round(this.run.maxHp * 0.30), Math.round((this.run.maxHp - this.run.hp) * 0.55)));
+        this.run.hp += healAmt;
+        let bossCredits = 95 + clearedAct * 30;
+        if (this.hasRelic('bounty_scanner')) bossCredits = Math.round(bossCredits * 1.4);
+        this.run.credits += bossCredits;
+
+        this.actClear = {
+          clearedAct,
+          nextAct: clearedAct + 1,
+          bossName: (AD.Data.ACTS[clearedAct] || AD.Data.ACTS[1]).bossName,
+          credits: bossCredits,
+          healAmt,
+          bossRelics: AD.Data.rollBossRelics(this.run.relics, 3),
+          relicPicked: null,
+          rareCards: AD.Data.rollRewardCards(3, true, true),
+          cardResolved: false
+        };
+        this.screen = 'act_clear';
         this.notify();
         return;
       }
 
+      const actScale = (this.run.act || 1);
       const isElite = c.node.type === 'elite';
-      let credits = isElite ? (66 + Math.floor(Math.random() * 20)) : (30 + Math.floor(Math.random() * 18));
+      let credits = isElite ? (64 + actScale * 14 + Math.floor(Math.random() * 20)) : (30 + actScale * 8 + Math.floor(Math.random() * 16));
       if (this.hasRelic('bounty_scanner')) credits = Math.round(credits * 1.4);
       this.run.credits += credits;
 
@@ -1419,7 +1609,7 @@
 
     grantRandomRelic() {
       const owned = new Set(this.run.relics);
-      const pool = Object.values(AD.Data.RELICS).filter(r => r.rarity !== 'starter' && !owned.has(r.id));
+      const pool = Object.values(AD.Data.RELICS).filter(r => r.rarity !== 'starter' && r.rarity !== 'boss' && !owned.has(r.id));
       if (!pool.length) {
         this.run.credits += 80;
         return null;
@@ -1427,6 +1617,53 @@
       const pick = pool[Math.floor(Math.random() * pool.length)];
       this.run.relics.push(pick.id);
       return pick;
+    }
+
+    pickActBossRelic(index) {
+      if (this.screen !== 'act_clear' || !this.actClear || this.actClear.relicPicked) return;
+      const relic = this.actClear.bossRelics[index];
+      if (!relic) return;
+      this.run.relics.push(relic.id);
+      this.actClear.relicPicked = relic;
+      AD.Audio.play('resonance');
+      this.notify();
+    }
+
+    pickActRareCard(index) {
+      if (this.screen !== 'act_clear' || !this.actClear || this.actClear.cardResolved) return;
+      const card = this.actClear.rareCards[index];
+      if (!card) return;
+      this.run.deck.push(card);
+      this.actClear.cardResolved = true;
+      AD.Audio.play('buff');
+      this.notify();
+    }
+
+    skipActRareCard() {
+      if (this.screen !== 'act_clear' || !this.actClear || this.actClear.cardResolved) return;
+      this.run.credits += 25;
+      this.actClear.cardResolved = true;
+      AD.Audio.play('click');
+      this.notify();
+    }
+
+    advanceToNextAct() {
+      if (this.screen !== 'act_clear' || !this.actClear) return;
+      const nextAct = this.actClear.nextAct;
+      const nextInfo = AD.Data.ACTS[nextAct] || AD.Data.ACTS[4];
+      this.run.act = nextAct;
+      this.run.actFloor = 0;
+      this.run.actMaxFloors = nextInfo.layers;
+      this.run.currentNodeId = null;
+      this.run.map = this.generateStarMap(nextAct);
+      if (nextAct > (this.stats.bestAct || 1)) {
+        this.stats.bestAct = nextAct;
+        this._saveStats();
+      }
+      this.actClear = null;
+      this.screen = 'map';
+      AD.Audio.play('buff');
+      this.notify();
     }
 
     claimRewardPotion() {
@@ -1496,23 +1733,27 @@
 
     // === BLACK MARKET SHOP ===
     openShop() {
-      const discountIdx = Math.floor(Math.random() * 4);
-      const cards = AD.Data.rollRewardCards(4, false).map((c, idx) => {
+      const isFinalShop = (this.run.act || 1) >= 4;
+      const cardCount = isFinalShop ? 5 : 4;
+      const discountIdx = Math.floor(Math.random() * cardCount);
+      const cards = AD.Data.rollRewardCards(cardCount, isFinalShop).map((c, idx) => {
         const def = AD.Data.getCardDef(c);
         const origPrice = def.rarity === 'rare' ? 112 : def.rarity === 'uncommon' ? 74 : 48;
         const discount = idx === discountIdx;
         return { card: c, origPrice, price: discount ? Math.round(origPrice * 0.5) : origPrice, discount, sold: false };
       });
       const owned = new Set(this.run.relics);
-      const relicPool = shuffle(Object.values(AD.Data.RELICS).filter(r => r.rarity !== 'starter' && !owned.has(r.id)));
+      const relicPool = shuffle(Object.values(AD.Data.RELICS).filter(r => r.rarity !== 'starter' && r.rarity !== 'boss' && !owned.has(r.id)));
       const relics = relicPool.slice(0, 2).map(r => ({
         relic: r,
         price: r.rarity === 'rare' ? 145 : r.rarity === 'uncommon' ? 118 : 92,
         sold: false
       }));
       const potPool = shuffle(Object.values(AD.Data.POTIONS));
-      const potions = potPool.slice(0, 2).map(p => ({ potion: p, price: p.price, sold: false }));
-      const quote = AD.Data.MERCHANT_LINES[Math.floor(Math.random() * AD.Data.MERCHANT_LINES.length)];
+      const potions = potPool.slice(0, isFinalShop ? 3 : 2).map(p => ({ potion: p, price: p.price, sold: false }));
+      const quote = isFinalShop
+        ? '“前方就是最终 Boss「创世欧米茄」了！把所有星币都花光吧，带进坟墓可没用！”'
+        : AD.Data.MERCHANT_LINES[Math.floor(Math.random() * AD.Data.MERCHANT_LINES.length)];
 
       this.shop = { cards, relics, potions, purgePrice: 55, purged: false, quote };
       this.screen = 'shop';

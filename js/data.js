@@ -16,6 +16,13 @@
     doubleTap: { name: '同步', color: '#e879f9', desc: '本回合打出的下一张攻击牌将连续施放两次。' }
   };
 
+  const ACTS = {
+    1: { id: 1, name: '第一星域 · 边境星带', shortName: '一星域', layers: 10, color: '#38bdf8', accent: '#818cf8', bossName: '虚空利维坦', desc: '联邦边境深空防线，击破虚空利维坦即可启动星门跃迁。' },
+    2: { id: 2, name: '第二星域 · 炽熔星云', shortName: '二星域', layers: 10, color: '#fb923c', accent: '#f43f5e', bossName: '恒星吞噬者', desc: '灼热等离子星云核心，炽焰战舰群与恒星吞噬者盘踞于此。' },
+    3: { id: 3, name: '第三星域 · 熵灭深渊', shortName: '三星域', layers: 10, color: '#c084fc', accent: '#facc15', bossName: '星门守望者', desc: '引力与时间畸变的深渊宙域，击败星门守望者叩开终极之门！' },
+    4: { id: 4, name: '终极星域 · 万星之渊', shortName: '终极战', layers: 3,  color: '#f43f5e', accent: '#facc15', bossName: '创世欧米茄', desc: '最终整备空间站 → 终极黑市补强 → 迎战双阶段终极 Boss 创世欧米茄！' }
+  };
+
   const STATUS_META = {
     strength: { name: '火力', icon: '⚡', color: '#f97316', desc: '每次攻击伤害 +{v}' },
     vulnerable: { name: '易伤', icon: '◎', color: '#f43f5e', desc: '受到的攻击伤害 +50%（剩余 {v} 回合）' },
@@ -27,7 +34,10 @@
     nextAtkBonus: { name: '充能', icon: '▲', color: '#fde047', desc: '本回合下张攻击牌伤害 +{v}' },
     doubleAtk: { name: '同步', icon: '∞', color: '#e879f9', desc: '下 {v} 张攻击牌连续施放两次' },
     retainShield: { name: '保盾', icon: '⬡', color: '#60a5fa', desc: '回合末最多保留 {v} 点护盾' },
-    resonanceCore: { name: '星核', icon: '✺', color: '#facc15', desc: '触发星辰谐振时额外抽 {v} 牌并 +1 能量' }
+    resonanceCore: { name: '星核', icon: '✺', color: '#facc15', desc: '触发星辰谐振时额外抽 {v} 牌并 +1 能量' },
+    nextEnergy: { name: '蓄能', icon: '⚡+', color: '#38bdf8', desc: '下回合开始额外获得 +{v} 点能量' },
+    burnAura: { name: '聚变炉', icon: '☀', color: '#fb923c', desc: '每回合结束对全体敌舰施加 {v} 层灼烧' },
+    attackLaser: { name: '激光阵', icon: '✧', color: '#f43f5e', desc: '每次打出攻击牌额外对随机敌舰造成 {v} 点伤害' }
   };
 
   // === TACTICAL MODULES (SLAY-THE-SPIRE STYLE POTIONS) ===
@@ -198,6 +208,31 @@
     emergency_aegis: {
       id: 'emergency_aegis', name: '应急穹顶', rarity: 'uncommon', icon: 'dome', color: '#22d3ee',
       desc: '每场战斗首次生命值降至 45% 以下时，立刻获得 18 点护盾。'
+    },
+    // === 6 LEGENDARY BOSS RELICS (Chosen after clearing Act 1 / 2 / 3 Boss!) ===
+    antimatter_reactor: {
+      id: 'antimatter_reactor', name: '反物质反应炉', rarity: 'boss', icon: 'reactor', color: '#facc15',
+      desc: '【大关核心】每回合最大能量上限永久 +1！'
+    },
+    hyper_astrolabe: {
+      id: 'hyper_astrolabe', name: '超维战术星盘', rarity: 'boss', icon: 'astrolabe', color: '#38bdf8',
+      desc: '【大关核心】每回合抽牌数永久 +1，且每场战斗开始获得 10 点护盾。'
+    },
+    void_siphon: {
+      id: 'void_siphon', name: '星渊吞噬核心', rarity: 'boss', icon: 'crown', color: '#f43f5e',
+      desc: '【大关核心】所有攻击伤害永久 +25%，且每击毁 1 艘敌舰恢复 6 点生命。'
+    },
+    perpetual_matrix: {
+      id: 'perpetual_matrix', name: '永动机能矩阵', rarity: 'boss', icon: 'nova', color: '#fde047',
+      desc: '【大关核心】「星辰谐振」仅需单回合 3 张牌即可触发（原 4 张），触发时额外抽 1 牌！'
+    },
+    stellar_forge: {
+      id: 'stellar_forge', name: '恒星锻炉', rarity: 'boss', icon: 'flame', color: '#fb923c',
+      desc: '【大关核心】每回合开始自动获得 +1 点火力与 +5 点护盾。'
+    },
+    quantum_duplicator: {
+      id: 'quantum_duplicator', name: '量子复制仪', rarity: 'boss', icon: 'sync', color: '#e879f9',
+      desc: '【大关核心】每场战斗前 2 个回合，打出的第一张攻击牌自动施放两次！'
     }
   };
 
@@ -218,6 +253,12 @@
       }
       if (cardDef && cardDef.shieldBreaker && targetEnemy && targetEnemy.block > 0) {
         dmg += cardDef.shieldBreaker;
+      }
+      if (cardDef && cardDef.resonanceDouble && state.resonanceTriggeredThisTurn) {
+        dmg *= 2;
+      }
+      if (state.hasRelic && state.hasRelic('void_siphon')) {
+        dmg = Math.round(dmg * 1.25);
       }
       if ((state.player.status.weak || 0) > 0) {
         dmg = Math.floor(dmg * 0.75);
@@ -515,6 +556,91 @@
       base: { cost: 0, block: 6, cleanse: true, draw: 1, exhaust: true },
       upgraded: { block: 9, cleanse: true, draw: 1, exhaust: true },
       desc: (d) => `清除自身干扰、易伤与灼烧，获得 <span class="num-shield">${d.block}</span> ${kw('block')}并抽 <b>${d.draw}</b> 牌。${kw('exhaust')}。`
+    },
+
+    // === 10 NEW LATE-GAME EXPANSION CARDS (Total 42 Cards!) ===
+    supernova_burst: {
+      id: 'supernova_burst', name: '超新星爆发', type: 'attack', rarity: 'rare',
+      target: 'all', art: 'supernova', vfx: 'orbital', keywords: ['burn', 'resonance'],
+      castTag: '引爆恒星内核 · 谐振状态下伤害翻倍！',
+      base: { cost: 2, dmg: 16, burn: 5, resonanceDouble: true },
+      upgraded: { dmg: 22, burn: 7, resonanceDouble: true },
+      desc: (d, s) => {
+        const active = s && s.resonanceTriggeredThisTurn;
+        return `全体 ${numTag(calcCardDamage(d.dmg, s, null, d), d.dmg)} 伤与 <b>${d.burn}</b> ${kw('burn')}。<br><span class="${active ? 'kw-active' : 'kw-dim'}">已触发${kw('resonance')}：伤害翻倍！</span>`;
+      }
+    },
+    time_stasis: {
+      id: 'time_stasis', name: '时间静止', type: 'skill', rarity: 'rare',
+      target: 'self', art: 'stasis', vfx: 'warp', keywords: ['block', 'exhaust'],
+      castTag: '冻结局部时间流 · 跨回合蓄能爆发',
+      base: { cost: 2, block: 18, nextEnergy: 2, draw: 2, exhaust: true },
+      upgraded: { block: 24, nextEnergy: 2, draw: 3, exhaust: true },
+      desc: (d) => `获得 <span class="num-shield">${d.block}</span> ${kw('block')}，抽 <b>${d.draw}</b> 牌，下回合开始 <span class="num-energy">+${d.nextEnergy}</span> 能量。${kw('exhaust')}。`
+    },
+    infinite_barrage: {
+      id: 'infinite_barrage', name: '无限连射', type: 'attack', rarity: 'uncommon',
+      target: 'enemy', art: 'barrage', vfx: 'rapid', keywords: ['block'],
+      castTag: '高射速攻防一体机炮连射',
+      base: { cost: 1, dmg: 5, hits: 3, onHitBlock: 2 },
+      upgraded: { dmg: 7, hits: 3, onHitBlock: 3 },
+      desc: (d, s, t) => `造成 ${numTag(calcCardDamage(d.dmg, s, t, d), d.dmg)} × <b>${d.hits}</b> 伤，每次命中获得 <span class="num-shield">${d.onHitBlock}</span> ${kw('block')}。`
+    },
+    gravity_cannon: {
+      id: 'gravity_cannon', name: '引力坍缩炮', type: 'attack', rarity: 'uncommon',
+      target: 'enemy', art: 'gravity', vfx: 'singularity', keywords: ['vulnerable', 'weak'],
+      castTag: '压缩重引力束彻底瓦解敌舰装甲与火控',
+      base: { cost: 2, dmg: 16, vuln: 3, weak: 3 },
+      upgraded: { dmg: 22, vuln: 4, weak: 4 },
+      desc: (d, s, t) => `造成 ${numTag(calcCardDamage(d.dmg, s, t, d), d.dmg)} 伤，施加 <b>${d.vuln}</b> ${kw('vulnerable')}与 <b>${d.weak}</b> ${kw('weak')}。`
+    },
+    shield_overdrive: {
+      id: 'shield_overdrive', name: '星盾过载', type: 'skill', rarity: 'rare',
+      target: 'self', art: 'overdrive', vfx: 'shield', keywords: ['block', 'exhaust'],
+      castTag: '力场发生器过载 · 当前护盾瞬时翻倍！',
+      base: { cost: 1, doubleBlock: true, exhaust: true },
+      upgraded: { cost: 1, doubleBlock: true, exhaust: false },
+      desc: (d) => `使你当前的${kw('block')}值立刻 <b>翻倍</b>！${d.exhaust ? kw('exhaust') + '。' : '<span class="num-up">不消耗</span>。'}`
+    },
+    fusion_furnace: {
+      id: 'fusion_furnace', name: '热核聚变炉', type: 'power', rarity: 'rare',
+      target: 'self', art: 'furnace', vfx: 'power', keywords: ['burn'],
+      castTag: '展开全舰辐射聚变炉 · 持续焚烧敌阵',
+      base: { cost: 2, burnAura: 4 },
+      upgraded: { cost: 2, burnAura: 6 },
+      desc: (d) => `能力：每回合结束时对全体敌舰施加 <b>${d.burnAura}</b> 层${kw('burn')}。`
+    },
+    photon_surge: {
+      id: 'photon_surge', name: '光子过载', type: 'skill', rarity: 'uncommon',
+      target: 'self', art: 'photon', vfx: 'buff', keywords: ['exhaust'],
+      castTag: '零能耗高能光子泵 · 爆发过牌回能',
+      base: { cost: 0, draw: 2, energy: 1, exhaust: true },
+      upgraded: { cost: 0, draw: 3, energy: 1, exhaust: true },
+      desc: (d) => `抽 <b>${d.draw}</b> 张牌，获得 <span class="num-energy">+${d.energy}</span> 能量。${kw('exhaust')}。`
+    },
+    orbital_laser_grid: {
+      id: 'orbital_laser_grid', name: '轨道激光阵', type: 'power', rarity: 'rare',
+      target: 'self', art: 'lasergrid', vfx: 'power', keywords: [],
+      castTag: '联动天基激光卫星 · 攻击即触发追击！',
+      base: { cost: 2, attackLaser: 4 },
+      upgraded: { cost: 1, attackLaser: 5 },
+      desc: (d) => `能力：每当你打出 1 张攻击牌，额外对随机敌舰造成 <b>${d.attackLaser}</b> 点激光伤害。`
+    },
+    dark_siphon: {
+      id: 'dark_siphon', name: '暗能虹吸', type: 'attack', rarity: 'rare',
+      target: 'enemy', art: 'siphon', vfx: 'darkslash', keywords: ['exhaust'],
+      castTag: '撕裂敌舰核心并汲取生命修复船体',
+      base: { cost: 2, dmg: 15, lifesteal: 0.5, exhaust: true },
+      upgraded: { dmg: 22, lifesteal: 0.5, exhaust: true },
+      desc: (d, s, t) => `造成 ${numTag(calcCardDamage(d.dmg, s, t, d), d.dmg)} 伤，恢复等同于造成生命伤害 <b>50%</b> 的生命。${kw('exhaust')}。`
+    },
+    omega_salvo: {
+      id: 'omega_salvo', name: '欧米茄齐射', type: 'attack', rarity: 'rare',
+      target: 'enemy', art: 'omega', vfx: 'beam', keywords: [],
+      castTag: '全武器阵列齐射 · 四重贯星毁灭打击！',
+      base: { cost: 3, dmg: 10, hits: 4 },
+      upgraded: { dmg: 13, hits: 4 },
+      desc: (d, s, t) => `连续倾泻四重主炮，造成 ${numTag(calcCardDamage(d.dmg, s, t, d), d.dmg)} × <b>${d.hits}</b> 次毁灭伤害！`
     }
   };
 
@@ -631,7 +757,7 @@
       }
     },
     void_leviathan: {
-      id: 'void_leviathan', name: '星渊母舰 · 虚空利维坦', maxHp: 175, shape: 'boss', scale: 1.48, boss: true,
+      id: 'void_leviathan', name: '星渊母舰 · 虚空利维坦', maxHp: 175, shape: 'boss', scale: 1.48, boss: true, act: 1,
       color: '#a855f7', accent: '#f43f5e',
       plan: (e, turn, combat) => {
         const aliveOthers = combat ? combat.enemies.filter(x => x.hp > 0 && x !== e).length : 0;
@@ -643,32 +769,164 @@
         if (mod === 3) return { type: 'charge', block: 18, status: 'strength', statusVal: 3, label: '超新星主炮蓄能' };
         return { type: 'attack', value: 26, label: '湮灭星核主炮！', vfx: 'beam' };
       }
+    },
+
+    // === ACT 2 ENEMIES & BOSS (炽熔星云) ===
+    magma_gunship: {
+      id: 'magma_gunship', name: '熔核重炮艇', maxHp: 78, sprite: 'magma_gunship', scale: 1.08, act: 2,
+      color: '#fb923c', accent: '#facc15',
+      plan: (e, turn) => {
+        const mod = (turn - 1) % 3;
+        if (mod === 0) return { type: 'attackDebuff', value: 13, status: 'burn', statusVal: 5, label: '熔岩轰击', vfx: 'plasma' };
+        if (mod === 1) return { type: 'multiAttack', value: 8, hits: 2, label: '双联热核炮', vfx: 'heavy' };
+        return { type: 'buff', status: 'strength', statusVal: 3, block: 14, label: '锅炉过载加压' };
+      }
+    },
+    gravity_binder: {
+      id: 'gravity_binder', name: '引力束缚舰', maxHp: 84, sprite: 'gravity_binder', scale: 1.06, act: 2,
+      color: '#a855f7', accent: '#38bdf8',
+      plan: (e, turn) => {
+        const mod = (turn - 1) % 3;
+        if (mod === 0) return { type: 'debuff', status: 'weak', statusVal: 2, status2: 'vulnerable', statusVal2: 2, block: 14, label: '重力奇点锁链' };
+        if (mod === 1) return { type: 'attack', value: 18, label: '引力挤压波', vfx: 'emp' };
+        return { type: 'attackBlock', value: 12, block: 14, label: '曲率壁垒推进', vfx: 'laser' };
+      }
+    },
+    pulse_interceptor: {
+      id: 'pulse_interceptor', name: '超频突袭编队', maxHp: 64, sprite: 'phantom_assassin', scale: 0.96, act: 2,
+      color: '#f472b6', accent: '#fde047',
+      plan: (e, turn) => {
+        const mod = (turn - 1) % 3;
+        if (mod === 0) return { type: 'multiAttack', value: 6, hits: 3, label: '超频三连射', vfx: 'rapid' };
+        if (mod === 1) return { type: 'buff', status: 'strength', statusVal: 3, block: 10, label: '神经超频同步' };
+        return { type: 'attack', value: 19, label: '穿甲斩击', vfx: 'slash' };
+      }
+    },
+    elite_crimson_arbiter: {
+      id: 'elite_crimson_arbiter', name: '「赤焰裁决者」重巡', maxHp: 152, sprite: 'elite_valkyrie', scale: 1.28, elite: true, act: 2,
+      color: '#f97316', accent: '#facc15',
+      plan: (e, turn) => {
+        const mod = (turn - 1) % 4;
+        if (mod === 0) return { type: 'attackDebuff', value: 16, status: 'burn', statusVal: 6, label: '烈阳裁决炮', vfx: 'plasma' };
+        if (mod === 1) return { type: 'buff', status: 'strength', statusVal: 3, block: 22, label: '赤焰战甲超载' };
+        if (mod === 2) return { type: 'multiAttack', value: 9, hits: 3, label: '炙热轨道弹幕', vfx: 'heavy' };
+        return { type: 'attackBlock', value: 18, block: 18, label: '重装冲锋齐射', vfx: 'heavy' };
+      }
+    },
+    solar_devourer: {
+      id: 'solar_devourer', name: '二幕霸主 · 恒星吞噬者', maxHp: 268, sprite: 'solar_devourer', scale: 1.5, boss: true, act: 2,
+      color: '#fb923c', accent: '#facc15',
+      plan: (e, turn) => {
+        const mod = (turn - 1) % 4;
+        if (mod === 0) return { type: 'attackDebuff', value: 16, status: 'burn', statusVal: 7, label: '耀斑焚世射线', vfx: 'plasma' };
+        if (mod === 1) return { type: 'buff', status: 'thorns', statusVal: 4, block: 28, label: '日冕反制穹顶' };
+        if (mod === 2) return { type: 'multiAttack', value: 9, hits: 3, label: '三重恒星烈焰', vfx: 'heavy' };
+        return { type: 'attack', value: 34, label: '恒星坍缩巨炮！', vfx: 'beam' };
+      }
+    },
+
+    // === ACT 3 ENEMIES & BOSS (熵灭深渊) ===
+    darkmatter_dreadnought: {
+      id: 'darkmatter_dreadnought', name: '暗物质歼星舰', maxHp: 132, sprite: 'darkmatter_dreadnought', scale: 1.15, act: 3,
+      color: '#a855f7', accent: '#facc15',
+      plan: (e, turn) => {
+        const mod = (turn - 1) % 3;
+        if (mod === 0) return { type: 'attackBlock', value: 18, block: 20, label: '暗物质重炮压制', vfx: 'heavy' };
+        if (mod === 1) return { type: 'buff', status: 'strength', statusVal: 4, block: 16, label: '暗能矩阵扩增' };
+        return { type: 'multiAttack', value: 10, hits: 3, label: '熵灭三连主炮', vfx: 'beam' };
+      }
+    },
+    chrono_anomaly: {
+      id: 'chrono_anomaly', name: '时间畸变体', maxHp: 112, sprite: 'jammer_probe', scale: 1.05, act: 3,
+      color: '#e879f9', accent: '#38bdf8',
+      plan: (e, turn) => {
+        const mod = (turn - 1) % 3;
+        if (mod === 0) return { type: 'multiAttack', value: 6, hits: 4, label: '时空回响四连击', vfx: 'slash' };
+        if (mod === 1) return { type: 'debuff', status: 'weak', statusVal: 3, status2: 'vulnerable', statusVal2: 2, block: 18, label: '时间轴错位干扰' };
+        return { type: 'buff', status: 'thorns', statusVal: 4, block: 20, label: '因果镜面护盾' };
+      }
+    },
+    elite_abyssal_archon: {
+      id: 'elite_abyssal_archon', name: '「深渊仲裁官」泰坦', maxHp: 215, sprite: 'darkmatter_dreadnought', scale: 1.32, elite: true, act: 3,
+      color: '#c084fc', accent: '#f43f5e',
+      plan: (e, turn, combat) => {
+        const aliveOthers = combat ? combat.enemies.filter(x => x.hp > 0 && x !== e).length : 0;
+        if (turn === 1 || (turn % 4 === 1 && aliveOthers === 0)) {
+          return { type: 'summon', summonId: 'void_drone', block: 24, label: '深渊召令 · 虚空护卫' };
+        }
+        const mod = turn % 3;
+        if (mod === 2) return { type: 'multiAttack', value: 9, hits: 4, label: '深渊四重裁决', vfx: 'heavy' };
+        if (mod === 0) return { type: 'buff', status: 'strength', statusVal: 4, block: 22, label: '熵增狂怒充能' };
+        return { type: 'attackDebuff', value: 24, status: 'vulnerable', statusVal: 3, label: '裂空湮灭炮', vfx: 'beam' };
+      }
+    },
+    astral_sentinel: {
+      id: 'astral_sentinel', name: '三幕霸主 · 星门守望者', maxHp: 345, sprite: 'astral_sentinel', scale: 1.52, boss: true, act: 3,
+      color: '#38bdf8', accent: '#facc15',
+      plan: (e, turn) => {
+        const mod = (turn - 1) % 4;
+        if (mod === 0) return { type: 'attackBlock', value: 22, block: 30, label: '圣光星门壁垒', vfx: 'heavy' };
+        if (mod === 1) return { type: 'debuff', status: 'weak', statusVal: 2, status2: 'vulnerable', statusVal2: 2, block: 24, label: '星辰审判枷锁' };
+        if (mod === 2) return { type: 'multiAttack', value: 11, hits: 3, label: '天穹三联主炮', vfx: 'beam' };
+        return { type: 'attack', value: 40, label: '星门湮灭圣裁！', vfx: 'beam' };
+      }
+    },
+
+    // === ACT 4 FINAL ULTIMATE TWO-PHASE BOSS ===
+    omega_sovereign: {
+      id: 'omega_sovereign', name: '终极 Boss · 创世欧米茄', maxHp: 520, sprite: 'omega_sovereign', scale: 1.58, boss: true, ultimateBoss: true, act: 4,
+      color: '#f43f5e', accent: '#facc15',
+      plan: (e, turn, combat) => {
+        const aliveOthers = combat ? combat.enemies.filter(x => x.hp > 0 && x !== e).length : 0;
+        if (e.phase2) {
+          // Hyper-aggressive Phase 2 Apocalypse pattern!
+          const m = turn % 4;
+          if (m === 1) return { type: 'multiAttack', value: 10, hits: 4, label: '【二阶段】创世毁灭星雨！', vfx: 'beam' };
+          if (m === 2) return { type: 'attackDebuff', value: 26, status: 'burn', statusVal: 8, label: '【二阶段】终末熔星斩！', vfx: 'plasma' };
+          if (m === 3) return { type: 'charge', block: 38, status: 'strength', statusVal: 4, label: '【二阶段】欧米茄奇点超载！' };
+          return { type: 'attack', value: 48, label: '【二阶段】宇宙归零湮灭炮！', vfx: 'beam' };
+        }
+        // Phase 1 Sovereign pattern
+        if (turn === 1 || (turn % 5 === 1 && aliveOthers === 0)) {
+          return { type: 'summon', summonId: 'void_drone', block: 28, label: '欧米茄敕令 · 召唤虚空节点' };
+        }
+        const mod = turn % 4;
+        if (mod === 2) return { type: 'multiAttack', value: 8, hits: 3, label: '君王三重光矛', vfx: 'heavy' };
+        if (mod === 3) return { type: 'debuff', status: 'vulnerable', statusVal: 2, status2: 'weak', statusVal2: 2, block: 28, label: '万星引力压制' };
+        return { type: 'attack', value: 32, label: '创世审判主炮！', vfx: 'beam' };
+      }
     }
   };
 
   const ENCOUNTERS = {
-    early: [
-      ['scout_drone', 'scout_drone'],
-      ['corsair_raider'],
-      ['scout_drone', 'jammer_probe']
-    ],
-    mid: [
-      ['shield_sentinel', 'scout_drone'],
-      ['corsair_raider', 'jammer_probe'],
-      ['plasma_destroyer']
-    ],
-    late: [
-      ['plasma_destroyer', 'jammer_probe'],
-      ['phantom_assassin', 'shield_sentinel'],
-      ['corsair_raider', 'phantom_assassin']
-    ],
-    elite: [
-      ['elite_valkyrie'],
-      ['elite_prism', 'scout_drone']
-    ],
-    boss: [
-      ['void_leviathan']
-    ]
+    act1: {
+      early: [['scout_drone', 'scout_drone'], ['corsair_raider'], ['scout_drone', 'jammer_probe']],
+      mid:   [['shield_sentinel', 'scout_drone'], ['corsair_raider', 'jammer_probe'], ['plasma_destroyer']],
+      late:  [['plasma_destroyer', 'jammer_probe'], ['phantom_assassin', 'shield_sentinel'], ['corsair_raider', 'phantom_assassin']],
+      elite: [['elite_valkyrie'], ['elite_prism', 'scout_drone']],
+      boss:  [['void_leviathan']]
+    },
+    act2: {
+      early: [['magma_gunship'], ['pulse_interceptor', 'scout_drone'], ['gravity_binder']],
+      mid:   [['magma_gunship', 'jammer_probe'], ['gravity_binder', 'pulse_interceptor'], ['plasma_destroyer', 'plasma_destroyer']],
+      late:  [['magma_gunship', 'gravity_binder'], ['pulse_interceptor', 'pulse_interceptor'], ['magma_gunship', 'shield_sentinel']],
+      elite: [['elite_crimson_arbiter'], ['elite_prism', 'magma_gunship']],
+      boss:  [['solar_devourer']]
+    },
+    act3: {
+      early: [['darkmatter_dreadnought'], ['chrono_anomaly', 'pulse_interceptor'], ['gravity_binder', 'magma_gunship']],
+      mid:   [['darkmatter_dreadnought', 'jammer_probe'], ['chrono_anomaly', 'gravity_binder'], ['darkmatter_dreadnought', 'shield_sentinel']],
+      late:  [['darkmatter_dreadnought', 'chrono_anomaly'], ['darkmatter_dreadnought', 'magma_gunship'], ['chrono_anomaly', 'chrono_anomaly']],
+      elite: [['elite_abyssal_archon'], ['elite_crimson_arbiter', 'chrono_anomaly']],
+      boss:  [['astral_sentinel']]
+    },
+    act4: {
+      early: [['omega_sovereign']],
+      mid:   [['omega_sovereign']],
+      late:  [['omega_sovereign']],
+      elite: [['omega_sovereign']],
+      boss:  [['omega_sovereign']]
+    }
   };
 
   const MERCHANT_LINES = [
@@ -898,17 +1156,19 @@
     return Object.values(CARDS).filter(c => c.rarity === rarity);
   }
 
-  function rollRewardCards(count = 3, boostRare = false) {
+  function rollRewardCards(count = 3, boostRare = false, guaranteeRare = false) {
     const chosenIds = new Set();
     const result = [];
     let guard = 0;
-    while (result.length < count && guard++ < 60) {
+    while (result.length < count && guard++ < 80) {
       const r = Math.random();
       let rarity = 'common';
-      if (boostRare) {
-        rarity = r < 0.42 ? 'rare' : r < 0.85 ? 'uncommon' : 'common';
+      if (guaranteeRare) {
+        rarity = 'rare';
+      } else if (boostRare) {
+        rarity = r < 0.45 ? 'rare' : r < 0.88 ? 'uncommon' : 'common';
       } else {
-        rarity = r < 0.18 ? 'rare' : r < 0.58 ? 'uncommon' : 'common';
+        rarity = r < 0.22 ? 'rare' : r < 0.62 ? 'uncommon' : 'common';
       }
       const pool = getRewardCardPool(rarity);
       if (!pool.length) continue;
@@ -921,12 +1181,23 @@
     return result;
   }
 
+  function rollBossRelics(ownedIds, count = 3) {
+    const owned = new Set(ownedIds || []);
+    const pool = Object.values(RELICS).filter(r => r.rarity === 'boss' && !owned.has(r.id));
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    return pool.slice(0, count);
+  }
+
   function rollRandomPotion() {
     const list = Object.values(POTIONS);
     return list[Math.floor(Math.random() * list.length)];
   }
 
   AD.Data = {
+    ACTS,
     KEYWORDS,
     STATUS_META,
     POTIONS,
@@ -942,6 +1213,7 @@
     getCardDef,
     calcCardDamage,
     rollRewardCards,
+    rollBossRelics,
     rollRandomPotion
   };
 })(window.AD = window.AD || {});

@@ -522,6 +522,7 @@
       else if (screen === 'map') this.renderMap();
       else if (screen === 'combat') this.renderCombat();
       else if (screen === 'reward') this.renderReward();
+      else if (screen === 'act_clear') this.renderActClear();
       else if (screen === 'rest') this.renderRest();
       else if (screen === 'shop') this.renderShop();
       else if (screen === 'event') this.renderEvent();
@@ -555,11 +556,13 @@
         return `<div class="relic-chip" style="color:${r.color}" data-relic="${r.id}">${AD.Art.relicSvg(r.icon)}</div>`;
       }).join('');
 
+      const actInfo = AD.Data.ACTS[run.act || 1] || AD.Data.ACTS[1];
+      const resReq = AD.Game.getResonanceThreshold();
       const combatCombo = inCombat ? AD.Game.combat.cardsPlayedThisTurn : 0;
       const combatRes = inCombat ? AD.Game.combat.resonanceTriggeredThisTurn : false;
-      const mPips = [1, 2, 3, 4].map(n => `<span class="combo-pip ${combatCombo >= n ? 'lit' : ''}"></span>`).join('');
+      const mPips = Array.from({ length: resReq }, (_, i) => i + 1).map(n => `<span class="combo-pip ${combatCombo >= n ? 'lit' : ''}"></span>`).join('');
       const mobileComboHtml = inCombat
-        ? `<div class="mobile-combo-inline ${combatRes ? 'resonated' : ''}"><span>${combatRes ? '✦谐振' : `连击 ${combatCombo}/4`}</span><div class="combo-pips" style="gap:3px">${mPips}</div></div>`
+        ? `<div class="mobile-combo-inline ${combatRes ? 'resonated' : ''}"><span>${combatRes ? '✦谐振' : `连击 ${combatCombo}/${resReq}`}</span><div class="combo-pips" style="gap:3px">${mPips}</div></div>`
         : `<span style="font-size:11px; color:#64748b; white-space:nowrap;">💾 自动存档</span>`;
 
       this.topHud.innerHTML = `
@@ -574,7 +577,7 @@
               <div class="hud-hp-bar"><div class="hud-hp-fill" style="width:${pct}%"></div></div>
             </div>
             <div class="hud-stat hud-credits">✦ ${run.credits}</div>
-            <div class="hud-floor">${Math.max(1, run.floor)}/${run.totalFloors}层</div>
+            <div class="hud-floor" style="border-color:${actInfo.color}; color:${actInfo.color}">${actInfo.shortName} ${Math.max(1, run.actFloor || run.floor)}/${run.actMaxFloors || actInfo.layers}</div>
             <div class="potion-belt hud-desktop-only">${potionsHtml}</div>
           </div>
 
@@ -652,7 +655,7 @@
       const saved = AD.Game.getSavedRunMeta();
       const screenLabelMap = {
         combat: '⚔ 战斗中', map: '🗺 星图航线', shop: '◈ 黑市空间港',
-        rest: '🛰 空间站整备', reward: '🎁 战利品回收', event: '✦ 深空奇点'
+        rest: '🛰 空间站整备', reward: '🎁 战利品回收', act_clear: '👑 大关突破奖励', event: '✦ 深空奇点'
       };
       const resumeHtml = saved ? `
         <div class="resume-card">
@@ -662,7 +665,7 @@
               <div style="font-size:11px; font-weight:800; color:#34d399; letter-spacing:1.5px;">💾 检测到自动存档 · ${screenLabelMap[saved.screen] || '航行中'}</div>
               <div style="font-size:16px; font-weight:900; color:${saved.ship.color}; margin-top:2px;">${saved.ship.name}</div>
               <div class="resume-meta-row">
-                <span>第 <b>${saved.floor}/${saved.totalFloors}</b> 层</span>
+                <span style="color:#7dd3fc"><b>${saved.actShortName}</b> ${saved.actFloor}/${saved.actMaxFloors}层</span>
                 <span>❤ <b>${saved.hp}/${saved.maxHp}</b></span>
                 <span style="color:#facc15">✦ <b>${saved.credits}</b></span>
                 <span>🃏 <b>${saved.deckCount}</b> 牌</span>
@@ -706,9 +709,9 @@
       this.screenRoot.innerHTML = `
         <div class="title-screen">
           <div class="title-hero">
-            <div class="title-kicker">BLENDER 3D FLEET · SCI-FI ROGUELIKE DECKBUILDER</div>
+            <div class="title-kicker">3-ACT CAMPAIGN + ULTIMATE BOSS · BLENDER 3D FLEET</div>
             <h1 class="title-main">星渊牌阵 · AETHER DECK</h1>
-            <p class="title-sub">13 艘 Blender 3D 实模战舰 · 32 张超频卡牌 · 14 件星际遗物 · 8 种战术合剂</p>
+            <p class="title-sub">四大星域史诗战役 · 42 张超频卡牌 · 20 件星际遗物 · 19 艘 Blender 3D 实模战舰</p>
           </div>
           ${resumeHtml}
           <div class="ship-grid">${shipsHtml}</div>
@@ -721,9 +724,9 @@
           </div>
           <div class="stats-strip">
             <span>总出航 <strong>${stats.runs}</strong></span>
-            <span>通关胜利 <strong>${stats.wins}</strong></span>
-            <span>最高抵达 <strong>第 ${stats.bestFloor} 层</strong></span>
-            <span>最高单回合连击 <strong>${stats.bestCombo} 连</strong></span>
+            <span>终极通关 <strong>${stats.wins}</strong></span>
+            <span>最高星域 <strong>第 ${stats.bestAct || 1} 幕</strong></span>
+            <span>最高连击 <strong>${stats.bestCombo} 连</strong></span>
           </div>
         </div>
       `;
@@ -808,19 +811,24 @@
         </div>
       `).join('');
 
+      const actInfo = AD.Data.ACTS[run.act || 1] || AD.Data.ACTS[1];
+      const isFinalAct = (run.act || 1) === 4;
+      const mapHeight = isFinalAct ? 440 : 820;
+
       this.screenRoot.innerHTML = `
         <div class="map-screen">
           <div class="map-board-wrap" id="map-scroll">
-            <div class="map-board-inner">
+            <div class="map-board-inner" style="height:${mapHeight}px">
               <svg class="map-lines-svg">${linesSvg}</svg>
               ${layerTags}
               ${nodesHtml}
             </div>
           </div>
           <aside class="map-sidebar">
-            <h2>星区跃迁航图</h2>
-            <div style="font-size:12.5px; color:#94a3b8; line-height:1.5;">
-              选择发光节点向星渊深处跃迁，第 <b>10</b> 层决战<strong style="color:#f43f5e">虚空利维坦</strong>。
+            <div class="act-banner-pill" style="--act-col:${actInfo.color}">${actInfo.name}</div>
+            <div style="font-size:12.5px; color:#cbd5e1; line-height:1.55;">
+              ${actInfo.desc}<br>
+              <span style="color:#fb7185">关底强敌：<b>${actInfo.bossName}</b></span>
             </div>
             <div class="deck-breakdown">
               <div style="display:flex; justify-content:space-between; font-size:12.5px; font-weight:800;">
@@ -884,7 +892,8 @@
       if (!c) return;
 
       const comboCount = c.cardsPlayedThisTurn;
-      const pips = [1, 2, 3, 4].map(n => `<span class="combo-pip ${comboCount >= n ? 'lit' : ''}"></span>`).join('');
+      const resReq = AD.Game.getResonanceThreshold();
+      const pips = Array.from({ length: resReq }, (_, i) => i + 1).map(n => `<span class="combo-pip ${comboCount >= n ? 'lit' : ''}"></span>`).join('');
       const pStatuses = this._renderStatusBadges(c.player.status);
       const pHpPct = Math.max(0, Math.min(100, (c.player.hp / c.player.maxHp) * 100));
 
@@ -898,7 +907,9 @@
         const hpPct = Math.max(0, Math.min(100, (e.hp / e.maxHp) * 100));
         const intentHtml = this._renderIntentPill(e);
         const statuses = this._renderStatusBadges(e.status);
-        const tag = e.def.boss ? '<span style="color:#f43f5e">[BOSS]</span> ' : (e.def.elite ? '<span style="color:#facc15">[精英]</span> ' : '');
+        const tag = e.def.ultimateBoss
+          ? (e.phase2 ? '<span style="color:#fde047">[二阶段]</span> ' : '<span style="color:#f43f5e">[终极BOSS]</span> ')
+          : (e.def.boss ? '<span style="color:#f43f5e">[BOSS]</span> ' : (e.def.elite ? '<span style="color:#facc15">[精英]</span> ' : ''));
         const isTargetMode = this.selectedHandIdx !== null;
         const offsetTop = Math.round((e.def.boss ? 114 : 76 * (e.def.scale || 1)) * msc);
         const offsetBot = Math.round((e.def.boss ? 102 : 70 * (e.def.scale || 1)) * msc);
@@ -958,7 +969,7 @@
           </div>
 
           <div class="combo-bar ${c.resonanceTriggeredThisTurn ? 'resonated' : ''}" id="combo-bar">
-            <span class="combo-label">${c.resonanceTriggeredThisTurn ? '✦ 星辰谐振已爆发!' : `连击 ${comboCount}/4`}</span>
+            <span class="combo-label">${c.resonanceTriggeredThisTurn ? '✦ 星辰谐振已爆发!' : `连击 ${comboCount}/${resReq}`}</span>
             <div class="combo-pips">${pips}</div>
           </div>
 
@@ -1237,6 +1248,78 @@
       this.screenRoot.querySelector('#btn-skip-reward').onclick = () => AD.Game.skipRewardCard();
     }
 
+    // === ACT CLEAR BOSS RELIC & RARE CARD TRANSITION ===
+    renderActClear() {
+      const ac = AD.Game.actClear;
+      if (!ac) return;
+      const clearedInfo = AD.Data.ACTS[ac.clearedAct] || AD.Data.ACTS[1];
+      const nextInfo = AD.Data.ACTS[ac.nextAct] || AD.Data.ACTS[4];
+
+      const relicsHtml = ac.bossRelics.map((r, i) => {
+        const picked = ac.relicPicked && ac.relicPicked.id === r.id;
+        const dimmed = ac.relicPicked && !picked;
+        return `<div class="boss-relic-card ${picked ? 'picked' : ''} ${dimmed ? 'dimmed' : ''}" data-act-relic="${i}">
+          <div class="relic-chip" style="color:${r.color}; width:46px; height:46px;">${AD.Art.relicSvg(r.icon)}</div>
+          <div style="font-size:15px; font-weight:900; color:${r.color}">${r.name}</div>
+          <div style="font-size:12px; color:#e2e8f0; line-height:1.5;">${r.desc}</div>
+          <div style="font-size:11.5px; font-weight:800; color:${picked ? '#4ade80' : '#facc15'}">${picked ? '✔ 已装备核心遗物' : '点击装配'}</div>
+        </div>`;
+      }).join('');
+
+      const cardsSectionHtml = ac.cardResolved
+        ? `<div class="loot-pill" style="border-color:#34d399; color:#34d399">✔ 稀有战利品卡牌已处理完毕</div>`
+        : `<div style="font-size:13.5px; color:#fde047; font-weight:800;">★ 必出稀有战术卡牌（三选一）：</div>
+           <div class="reward-cards-row">${ac.rareCards.map((c, i) => `
+             <div class="reward-card-slot" data-act-card="${i}">
+               ${this.renderCardHTML(c)}
+               <button class="btn-secondary" style="padding:5px 14px; font-size:12px;">加入卡组</button>
+             </div>
+           `).join('')}</div>
+           <button class="btn-secondary" id="btn-act-skip-card" style="padding:7px 18px; font-size:12.5px;">跳过选牌（改领 +25 星币）</button>`;
+
+      const readyToWarp = !!ac.relicPicked || ac.bossRelics.length === 0;
+
+      this.screenRoot.innerHTML = `
+        <div class="center-panel-wrap">
+          <div class="glass-panel" style="border-color:${nextInfo.color}">
+            <div class="panel-kicker" style="color:${clearedInfo.color}">ACT ${ac.clearedAct} CLEARED · ${clearedInfo.name} 击破！</div>
+            <h2 class="panel-title">👑 已击破【${ac.bossName}】！</h2>
+            <div class="loot-pills">
+              <div class="loot-pill" style="color:#facc15">✦ 赏金 +${ac.credits} 星币</div>
+              <div class="loot-pill" style="border-color:#34d399; color:#34d399">✚ 船体修复 +${ac.healAmt} 生命</div>
+            </div>
+
+            <div style="font-size:14px; font-weight:800; color:#fde047;">◈ 选择 1 件「大关传奇遗物」（将大幅改变后续星域构筑！）：</div>
+            <div class="boss-relic-grid">${relicsHtml}</div>
+
+            ${cardsSectionHtml}
+
+            <div style="width:100%; padding:12px 16px; border-radius:14px; background:rgba(5,9,22,0.72); border:1px solid ${nextInfo.color}; text-align:center;">
+              <div style="font-size:12px; color:#94a3b8;">下一跃迁星域</div>
+              <div style="font-size:17px; font-weight:900; color:${nextInfo.color}; margin:3px 0;">${nextInfo.name}</div>
+              <div style="font-size:12.5px; color:#cbd5e1;">${nextInfo.desc}</div>
+            </div>
+
+            <button class="btn-primary" id="btn-next-act" ${!readyToWarp ? 'disabled style="opacity:0.45; cursor:not-allowed;"' : ''}>
+              ${readyToWarp ? `✦ 开启跃迁：进入【${nextInfo.shortName}】 →` : '请先在上方挑选 1 件传奇 Boss 遗物'}
+            </button>
+          </div>
+        </div>
+      `;
+
+      this._attachCardKeywordHover(this.screenRoot);
+      this.screenRoot.querySelectorAll('[data-act-relic]').forEach(el => {
+        el.onclick = () => AD.Game.pickActBossRelic(parseInt(el.dataset.actRelic, 10));
+      });
+      this.screenRoot.querySelectorAll('[data-act-card]').forEach(el => {
+        el.onclick = () => AD.Game.pickActRareCard(parseInt(el.dataset.actCard, 10));
+      });
+      const skipBtn = this.screenRoot.querySelector('#btn-act-skip-card');
+      if (skipBtn) skipBtn.onclick = () => AD.Game.skipActRareCard();
+      const nextBtn = this.screenRoot.querySelector('#btn-next-act');
+      if (nextBtn && readyToWarp) nextBtn.onclick = () => AD.Game.advanceToNextAct();
+    }
+
     // === REST STATION (3 CHOICES + SIDE-BY-SIDE UPGRADE) ===
     renderRest() {
       const run = AD.Game.run;
@@ -1441,21 +1524,22 @@
         return `<div class="relic-chip" style="color:${r.color}" title="${r.name}：${r.desc}">${AD.Art.relicSvg(r.icon)}</div>`;
       }).join('');
 
+      const actInfo = AD.Data.ACTS[run.act || 1] || AD.Data.ACTS[1];
       this.screenRoot.innerHTML = `
         <div class="center-panel-wrap">
           <div class="glass-panel" style="border-color:${victory ? '#facc15' : '#f43f5e'}">
-            <div class="panel-kicker" style="color:${victory ? '#fde047' : '#fb7185'}">${victory ? 'MISSION ACCOMPLISHED' : 'HULL INTEGRITY CRITICAL'}</div>
+            <div class="panel-kicker" style="color:${victory ? '#fde047' : '#fb7185'}">${victory ? 'ULTIMATE CAMPAIGN CLEARED' : 'HULL INTEGRITY CRITICAL'}</div>
             <h2 class="panel-title" style="color:${victory ? '#fde047' : '#fb7185'}">
-              ${victory ? '👑 凯旋！你击破了虚空利维坦' : '💥 舰体失联 · 航行终止'}
+              ${victory ? '👑 史诗凯旋！你击破了终极 Boss 创世欧米茄！' : '💥 舰体失联 · 航行终止'}
             </h2>
             <p style="margin:0; color:#cbd5e1; text-align:center;">
-              ${victory ? `你驾驶【${run.ship.name}】征服了 10 大星渊星区，构筑了完美的战术牌阵！` : `你的舰队止步于第 ${run.floor} / ${run.totalFloors} 层。调整构筑思路，再次发起突围吧！`}
+              ${victory ? `你驾驶【${run.ship.name}】横跨全部四大星域，击败四大关底霸主，完成了传奇牌阵构筑！` : `你的舰队止步于【${actInfo.name}】第 ${run.actFloor || run.floor}/${run.actMaxFloors || actInfo.layers} 层。调整构筑思路，再次向星渊发起突围吧！`}
             </p>
             <div class="summary-grid">
-              <div class="summary-cell"><strong>${run.floor}/${run.totalFloors}</strong><span>抵达层数</span></div>
+              <div class="summary-cell"><strong>${actInfo.shortName}</strong><span>最高抵达星域</span></div>
               <div class="summary-cell"><strong>${run.kills}</strong><span>击毁敌舰</span></div>
               <div class="summary-cell"><strong>${run.maxCombo} 连</strong><span>最高单回合连击</span></div>
-              <div class="summary-cell"><strong>${run.deck.length}</strong><span>最终卡组规模</span></div>
+              <div class="summary-cell"><strong>${run.relics.length}</strong><span>收集遗物数</span></div>
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">${relicsHtml}</div>
             <div style="display:flex; gap:12px; margin-top:6px; flex-wrap:wrap; justify-content:center;">
@@ -1500,7 +1584,7 @@
       const bodyHtml = `
         <div style="display:flex; flex-direction:column; align-items:center; gap:14px; text-align:center; max-width:380px;">
           <div style="font-size:15px; line-height:1.65; color:#e2e8f0;">
-            当前存在自动存档：<strong style="color:${saved.ship.color}">${saved.ship.name}</strong>（第 <b>${saved.floor}/${saved.totalFloors}</b> 层，❤ ${saved.hp}/${saved.maxHp}）。<br>
+            当前存在自动存档：<strong style="color:${saved.ship.color}">${saved.ship.name}</strong>（<b>${saved.actShortName}</b> 第 <b>${saved.actFloor}/${saved.actMaxFloors}</b> 层，❤ ${saved.hp}/${saved.maxHp}）。<br>
             开始新游戏将覆盖旧存档，确认重新启航吗？
           </div>
           <div style="display:flex; gap:12px; flex-wrap:wrap; justify-content:center;">
@@ -1665,13 +1749,13 @@
         `).join('')}</div>`;
       } else if (tab === 'enemies') {
         bodyHtml = `<div class="compendium-grid">${enemiesAll.map(e => {
-          const badge = e.boss ? '<span style="color:#f43f5e">[BOSS]</span>' : (e.elite ? '<span style="color:#facc15">[精英]</span>' : '<span style="color:#94a3b8">[常规]</span>');
+          const badge = e.ultimateBoss ? '<span style="color:#fde047">[终极BOSS]</span>' : (e.boss ? '<span style="color:#f43f5e">[关底BOSS]</span>' : (e.elite ? '<span style="color:#facc15">[精英]</span>' : '<span style="color:#94a3b8">[常规]</span>'));
           const p1 = e.plan(e, 1, null);
           const p2 = e.plan(e, 2, null);
           return `<div class="comp-enemy-card" style="--e-col:${e.color}">
-            <div class="comp-enemy-stage">${AD.Art.ship3DHtml(e.id, e.name)}</div>
+            <div class="comp-enemy-stage">${AD.Art.ship3DHtml(e.sprite || e.id, e.name)}</div>
             <div style="font-weight:900; font-size:14px; color:${e.color}">${badge} ${e.name}</div>
-            <div style="font-size:12px; color:#cbd5e1;">基础耐久 <b>${e.maxHp}</b> · 招式：${p1.label} / ${p2.label}</div>
+            <div style="font-size:12px; color:#cbd5e1;">耐久 <b>${e.maxHp}</b> · 招式：${p1.label} / ${p2.label}</div>
           </div>`;
         }).join('')}</div>`;
       } else {

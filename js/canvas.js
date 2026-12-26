@@ -33,6 +33,7 @@
       this.flashColor = '#38bdf8';
 
       this.mode = 'title';
+      this.actTheme = 1;
       this.combatRef = null;
       this.aimState = null;
       this.safeBounds = { top: 64, bottom: 256 };
@@ -55,13 +56,31 @@
         'aegis', 'helios', 'bastion',
         'scout_drone', 'corsair_raider', 'shield_sentinel', 'jammer_probe',
         'plasma_destroyer', 'phantom_assassin', 'elite_valkyrie', 'elite_prism',
-        'void_drone', 'void_leviathan'
+        'void_drone', 'void_leviathan',
+        'magma_gunship', 'gravity_binder', 'darkmatter_dreadnought',
+        'solar_devourer', 'astral_sentinel', 'omega_sovereign'
       ];
       ids.forEach(id => {
         const img = new Image();
         img.src = `assets/ships/${id}.png`;
         this.shipSprites[id] = img;
       });
+    }
+
+    setActTheme(actNum) {
+      this.actTheme = actNum || 1;
+      const themes = {
+        1: ['rgba(56, 189, 248, 0.11)', 'rgba(168, 85, 247, 0.11)', 'rgba(244, 63, 94, 0.07)'],
+        2: ['rgba(251, 146, 60, 0.14)', 'rgba(225, 29, 72, 0.12)', 'rgba(250, 204, 21, 0.08)'],
+        3: ['rgba(168, 85, 247, 0.15)', 'rgba(232, 121, 249, 0.11)', 'rgba(250, 204, 21, 0.09)'],
+        4: ['rgba(244, 63, 94, 0.17)', 'rgba(250, 204, 21, 0.12)', 'rgba(168, 85, 247, 0.13)']
+      };
+      const cols = themes[this.actTheme] || themes[1];
+      if (this.nebulae && this.nebulae.length >= 3) {
+        this.nebulae[0].color = cols[0];
+        this.nebulae[1].color = cols[1];
+        this.nebulae[2].color = cols[2];
+      }
     }
 
     _initBackdrop() {
@@ -719,9 +738,15 @@
       const w = this.w, h = this.h;
 
       const bg = ctx.createRadialGradient(w * 0.45, h * 0.35, 40, w * 0.5, h * 0.5, Math.max(w, h) * 0.88);
-      bg.addColorStop(0, '#101b36');
-      bg.addColorStop(0.5, '#070d1e');
-      bg.addColorStop(1, '#03050d');
+      if (this.actTheme === 2) {
+        bg.addColorStop(0, '#271019'); bg.addColorStop(0.5, '#12070f'); bg.addColorStop(1, '#06030a');
+      } else if (this.actTheme === 3) {
+        bg.addColorStop(0, '#1e1035'); bg.addColorStop(0.5, '#0c071d'); bg.addColorStop(1, '#04020d');
+      } else if (this.actTheme === 4) {
+        bg.addColorStop(0, '#2a0918'); bg.addColorStop(0.45, '#110412'); bg.addColorStop(1, '#030106');
+      } else {
+        bg.addColorStop(0, '#101b36'); bg.addColorStop(0.5, '#070d1e'); bg.addColorStop(1, '#03050d');
+      }
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, w, h);
 
@@ -981,9 +1006,10 @@
         ctx.restore();
       }
 
-      const sprite = this.shipSprites[enemy.id];
+      const spriteKey = def.sprite || enemy.id;
+      const sprite = this.shipSprites[spriteKey];
       if (sprite && sprite.complete && sprite.naturalWidth > 0) {
-        const baseW = (def.boss ? 320 : (def.elite ? 248 : 196)) * msc;
+        const baseW = (def.ultimateBoss ? 350 : (def.boss ? 320 : (def.elite ? 248 : 196))) * msc;
         const drawW = baseW * (def.boss ? 1 : Math.min(1.15, Math.max(0.82, sc)));
         const drawH = drawW * (sprite.naturalHeight / sprite.naturalWidth);
         ctx.save();

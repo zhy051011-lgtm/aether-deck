@@ -198,6 +198,63 @@
       <line x1="34" y1="27" x2="86" y2="57" stroke="#7dd3fc" stroke-width="3"/>
       <line x1="86" y1="27" x2="34" y2="57" stroke="#7dd3fc" stroke-width="3"/>
       <circle cx="60" cy="42" r="9" fill="rgba(186,230,253,0.4)" stroke="#fff" stroke-width="2"/>
+    </g>`,
+    // 10 New Late-Game Expansion Card Arts
+    supernova: `<g fill="none" stroke-linecap="round">
+      <circle cx="60" cy="42" r="26" fill="rgba(251,146,60,0.34)" stroke="#facc15" stroke-width="2.6"/>
+      <circle cx="60" cy="42" r="12" fill="#fff"/>
+      <path d="M60 4 V78 M20 42 H100 M30 14 L90 70 M90 14 L30 70" stroke="#fb923c" stroke-width="3" opacity="0.9"/>
+    </g>`,
+    stasis: `<g fill="none" stroke-linecap="round">
+      <circle cx="60" cy="42" r="28" fill="rgba(56,189,248,0.16)" stroke="#38bdf8" stroke-width="2.6"/>
+      <circle cx="60" cy="42" r="20" stroke="#818cf8" stroke-width="1.6" stroke-dasharray="5 4"/>
+      <polyline points="60,22 60,42 76,48" stroke="#fef08a" stroke-width="3.2"/>
+      <circle cx="60" cy="42" r="3.5" fill="#fff"/>
+    </g>`,
+    barrage: `<g fill="none" stroke-linecap="round">
+      <line x1="12" y1="22" x2="92" y2="18" stroke="#38bdf8" stroke-width="3.2"/>
+      <line x1="18" y1="36" x2="106" y2="32" stroke="#fde047" stroke-width="4"/>
+      <line x1="14" y1="50" x2="98" y2="48" stroke="#fb7185" stroke-width="3.6"/>
+      <line x1="22" y1="64" x2="104" y2="62" stroke="#38bdf8" stroke-width="3"/>
+    </g>`,
+    gravity: `<g fill="none">
+      <circle cx="72" cy="42" r="22" stroke="#a855f7" stroke-width="2.4" stroke-dasharray="6 4"/>
+      <circle cx="72" cy="42" r="12" fill="#040712" stroke="#e879f9" stroke-width="2.6"/>
+      <path d="M12 42 Q40 42 58 42" stroke="#c084fc" stroke-width="6" stroke-linecap="round"/>
+      <path d="M12 42 Q40 42 58 42" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+    </g>`,
+    overdrive: `<g fill="none" stroke-linejoin="round">
+      <polygon points="60,6 98,24 98,58 60,76 22,58 22,24" fill="rgba(56,189,248,0.22)" stroke="#38bdf8" stroke-width="2.6"/>
+      <polygon points="60,16 86,29 86,53 60,66 34,53 34,29" fill="rgba(250,204,21,0.24)" stroke="#fde047" stroke-width="2.2"/>
+      <text x="60" y="48" text-anchor="middle" fill="#fff" font-size="18" font-weight="900">×2</text>
+    </g>`,
+    furnace: `<g fill="none" stroke-linecap="round">
+      <polygon points="60,10 92,28 92,58 60,74 28,58 28,28" fill="rgba(251,146,60,0.22)" stroke="#fb923c" stroke-width="2.6"/>
+      <circle cx="60" cy="42" r="15" fill="rgba(244,63,94,0.45)" stroke="#fde047" stroke-width="2.4"/>
+      <circle cx="60" cy="42" r="7" fill="#fff"/>
+    </g>`,
+    photon: `<g fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <polygon points="66,6 34,44 56,44 46,78 86,36 62,36" fill="rgba(56,189,248,0.34)" stroke="#7dd3fc" stroke-width="2.4"/>
+      <circle cx="60" cy="42" r="28" stroke="#fde047" stroke-width="1.5" stroke-dasharray="4 4"/>
+    </g>`,
+    lasergrid: `<g fill="none" stroke-linecap="round">
+      <line x1="14" y1="16" x2="106" y2="68" stroke="#f43f5e" stroke-width="3"/>
+      <line x1="14" y1="68" x2="106" y2="16" stroke="#38bdf8" stroke-width="3"/>
+      <line x1="14" y1="42" x2="106" y2="42" stroke="#fde047" stroke-width="3.6"/>
+      <circle cx="60" cy="42" r="10" fill="#fff" opacity="0.85"/>
+    </g>`,
+    siphon: `<g fill="none" stroke-linecap="round">
+      <path d="M98 20 Q60 12 24 62" stroke="#a855f7" stroke-width="6" opacity="0.5"/>
+      <path d="M98 20 Q60 12 24 62" stroke="#34d399" stroke-width="2.6"/>
+      <circle cx="24" cy="62" r="10" fill="rgba(52,211,153,0.4)" stroke="#6ee7b7" stroke-width="2"/>
+      <circle cx="96" cy="22" r="8" fill="rgba(244,63,94,0.5)" stroke="#fb7185" stroke-width="2"/>
+    </g>`,
+    omega: `<g fill="none" stroke-linecap="round">
+      <line x1="10" y1="18" x2="108" y2="34" stroke="#facc15" stroke-width="4.5"/>
+      <line x1="10" y1="34" x2="108" y2="40" stroke="#f43f5e" stroke-width="6"/>
+      <line x1="10" y1="50" x2="108" y2="44" stroke="#e879f9" stroke-width="5.5"/>
+      <line x1="10" y1="66" x2="108" y2="50" stroke="#38bdf8" stroke-width="4.5"/>
+      <circle cx="104" cy="42" r="14" fill="#fff" opacity="0.8"/>
     </g>`
   };
 
@@ -221,7 +278,10 @@
     bomb: `<circle cx="16" cy="18" r="8" fill="currentColor" opacity="0.85"/><path d="M16 10 Q19 5 24 6" fill="none" stroke="currentColor" stroke-width="2.2"/>`,
     cards: `<rect x="7" y="9" width="11" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="14" y="6" width="11" height="15" rx="2" fill="currentColor" opacity="0.3" stroke="currentColor" stroke-width="2"/>`,
     emp: `<circle cx="16" cy="16" r="10" fill="none" stroke="currentColor" stroke-width="1.8"/><polyline points="8,16 13,16 15,10 18,22 20,16 24,16" fill="none" stroke="currentColor" stroke-width="2"/>`,
-    sync: `<circle cx="12" cy="16" r="6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="16" r="6" fill="none" stroke="currentColor" stroke-width="2"/>`
+    sync: `<circle cx="12" cy="16" r="6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="16" r="6" fill="none" stroke="currentColor" stroke-width="2"/>`,
+    reactor: `<circle cx="16" cy="16" r="10" fill="none" stroke="currentColor" stroke-width="2.2"/><polygon points="17,6 11,17 16,17 15,26 21,15 16,15" fill="currentColor"/>`,
+    astrolabe: `<circle cx="16" cy="16" r="10" fill="none" stroke="currentColor" stroke-width="1.8"/><ellipse cx="16" cy="16" rx="11" ry="4.5" fill="none" stroke="currentColor" stroke-width="1.8" transform="rotate(35 16 16)"/><circle cx="16" cy="16" r="3" fill="currentColor"/>`,
+    crown: `<polygon points="5,23 7,10 13,16 16,7 19,16 25,10 27,23" fill="currentColor" opacity="0.9"/>`
   };
 
   function cardSvg(artKey, type = 'attack') {
