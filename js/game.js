@@ -30,6 +30,7 @@
       this.stage = null;
       this.onUpdate = () => {};
       this.onCastBanner = () => {};
+      this.lastRunReport = null;
       this.stats = this._loadStats();
       this._enemyUid = 1;
     }
@@ -38,8 +39,24 @@
       this.stage = stage;
     }
 
+    reloadAccountState() {
+      this.stats = this._loadStats();
+      this.run = null;
+      this.combat = null;
+      this.reward = null;
+      this.actClear = null;
+      this.shop = null;
+      this.currentEvent = null;
+      this.lastRunReport = null;
+      this.screen = 'title';
+      this.notify();
+    }
+
     _loadStats() {
-      const def = { runs: 0, wins: 0, bestFloor: 0, bestAct: 1, bestCombo: 0 };
+      if (AD.Account && AD.Account.getActiveAccount()) {
+        return Object.assign({}, AD.Account.getActiveStats());
+      }
+      const def = { runs: 0, wins: 0, bestFloor: 0, bestAct: 1, bestCombo: 0, bestWinTurns: 0, totalKills: 0 };
       try {
         const raw = localStorage.getItem(STATS_KEY);
         if (raw) return Object.assign(def, JSON.parse(raw));
@@ -48,6 +65,10 @@
     }
 
     _saveStats() {
+      if (AD.Account && AD.Account.getActiveAccount()) {
+        AD.Account.saveActiveStats(this.stats);
+        return;
+      }
       try { localStorage.setItem(STATS_KEY, JSON.stringify(this.stats)); } catch (e) {}
     }
 
@@ -57,7 +78,9 @@
 
     getSavedRunMeta() {
       try {
-        const raw = localStorage.getItem(SAVE_KEY);
+        const raw = (AD.Account && AD.Account.loadSavedRunRaw)
+          ? AD.Account.loadSavedRunRaw()
+          : localStorage.getItem(SAVE_KEY);
         if (!raw) return null;
         const data = JSON.parse(raw);
         if (!data || !data.run || !data.run.shipId) return null;
@@ -86,6 +109,10 @@
     }
 
     clearSavedRun() {
+      if (AD.Account && AD.Account.clearSavedRun) {
+        AD.Account.clearSavedRun();
+        return;
+      }
       try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
     }
 
@@ -189,13 +216,19 @@
           };
         }
 
-        localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+        if (AD.Account && AD.Account.saveRunPayload) {
+          AD.Account.saveRunPayload(payload);
+        } else {
+          localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+        }
       } catch (e) {}
     }
 
     continueSavedRun() {
       try {
-        const raw = localStorage.getItem(SAVE_KEY);
+        const raw = (AD.Account && AD.Account.loadSavedRunRaw)
+          ? AD.Account.loadSavedRunRaw()
+          : localStorage.getItem(SAVE_KEY);
         if (!raw) return false;
         const data = JSON.parse(raw);
         if (!data || !data.run) return false;
@@ -354,6 +387,7 @@
     }
 
     startNewRun(shipId) {
+      this.lastRunReport = null;
       const ship = AD.Data.SHIPS.find(s => s.id === shipId) || AD.Data.SHIPS[0];
       const deck = ship.deck.map(id => AD.Data.createCard(id, false));
       const potions = [ship.starterPotion || null, null, null];
@@ -1539,6 +1573,10 @@
           this.stats.wins++;
           this.stats.bestAct = 4;
           this._saveStats();
+          this.lastRunReport = (AD.Account && AD.Account.getActiveAccount())
+            ? AD.Account.recordRunResult(this.run, true)
+            : null;
+          this.stats = this._loadStats();
           this.clearSavedRun();
           this.screen = 'victory';
           this.notify();
@@ -1601,6 +1639,10 @@
       const c = this.combat;
       if (c) { c.ended = true; c.busy = false; }
       this.run.hp = 0;
+      this.lastRunReport = (AD.Account && AD.Account.getActiveAccount())
+        ? AD.Account.recordRunResult(this.run, false)
+        : null;
+      this.stats = this._loadStats();
       this.clearSavedRun();
       AD.Audio.play('defeat');
       this.screen = 'defeat';

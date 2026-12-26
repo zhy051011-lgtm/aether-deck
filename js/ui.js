@@ -30,7 +30,18 @@
       this.compendiumUpgraded = false;
       this.compendiumFilter = 'all';
       this.upgradeConfirmUid = null;
+      this.accountTab = 'profile';
+      this.lbTab = 'score';
+      this.lbIncludeNpc = true;
+      this.lbSearchQuery = '';
+      this._previewIdentity = null;
+      this._onboardDismissed = false;
       this._toastTimer = null;
+
+      const activeAcc = AD.Account ? AD.Account.getActiveAccount() : null;
+      if (activeAcc && activeAcc.avatarShip) {
+        this.selectedShipId = activeAcc.avatarShip;
+      }
 
       this._bannerTimer = null;
       this._bannerFadeTimer = null;
@@ -45,6 +56,14 @@
 
       this._bindGlobalEvents();
       this.render();
+
+      if (AD.Account && AD.Account.needsOnboarding() && !this._onboardDismissed) {
+        setTimeout(() => {
+          if (AD.Account.needsOnboarding() && !this.modalState) {
+            this.openWelcomeModal();
+          }
+        }, 120);
+      }
     }
 
     // === SKILL CAST BANNER + FLYING CARD PROJECTION ===
@@ -117,10 +136,13 @@
         }
       });
       window.addEventListener('keydown', (e) => {
+        const tag = e.target && e.target.tagName ? e.target.tagName.toUpperCase() : '';
+        const typing = (tag === 'INPUT' || tag === 'TEXTAREA' || (e.target && e.target.isContentEditable));
         if (this.modalState) {
           if (e.key === 'Escape') this.closeModal();
           return;
         }
+        if (typing) return;
         if (AD.Game.screen !== 'combat') return;
         const c = AD.Game.combat;
         if (!c || c.busy || c.ended) return;
@@ -157,11 +179,37 @@
       this._toastTimer = setTimeout(() => this.toastEl.classList.add('hidden'), duration);
     }
 
+    async _copyText(text) {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+          return true;
+        }
+      } catch (e) {}
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0;';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        ta.setSelectionRange(0, text.length);
+        const ok = document.execCommand('copy');
+        ta.remove();
+        return !!ok;
+      } catch (e) {
+        return false;
+      }
+    }
+
     async shareGame() {
       const url = window.location.href;
+      const acc = AD.Account ? AD.Account.getActiveAccount() : null;
+      const who = acc ? `我是指挥官【${acc.username}】(${acc.code})，` : '';
       const shareData = {
         title: '星渊牌阵 · AETHER DECK',
-        text: '我发现一款超好玩的 Blender 3D 深空肉鸽卡牌游戏，手机打开就能玩，快来挑战虚空利维坦！',
+        text: `${who}邀你来玩 Blender 3D 四大星域深空肉鸽卡牌，手机打开就能玩，来排行榜一决高下！`,
         url
       };
       if (navigator.share) {
@@ -170,13 +218,10 @@
           return;
         } catch (e) {}
       }
-      try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          await navigator.clipboard.writeText(url);
-          this.showToast('✦ 分享链接已复制，快发给朋友一起玩吧！');
-          return;
-        }
-      } catch (e) {}
+      if (await this._copyText(`${shareData.text}\n${url}`)) {
+        this.showToast('✦ 分享文案与链接已复制，快发给微信好友吧！');
+        return;
+      }
       this.showToast('请直接复制浏览器地址栏链接分享给好友！');
     }
 
@@ -565,6 +610,14 @@
         ? `<div class="mobile-combo-inline ${combatRes ? 'resonated' : ''}"><span>${combatRes ? '✦谐振' : `连击 ${combatCombo}/${resReq}`}</span><div class="combo-pips" style="gap:3px">${mPips}</div></div>`
         : `<span style="font-size:11px; color:#64748b; white-space:nowrap;">💾 自动存档</span>`;
 
+      const activeAcc = AD.Account ? AD.Account.getActiveAccount() : null;
+      const hudAcctHtml = activeAcc
+        ? `<button class="hud-account-chip hud-desktop-only" id="btn-hud-account" title="指挥官档案 · ${AD.Account.escapeHtml(activeAcc.code)}">
+            ${AD.Account.crestSvg(activeAcc.uid, 20)}
+            <span>${AD.Account.escapeHtml(activeAcc.username)}</span>
+          </button>`
+        : '';
+
       this.topHud.innerHTML = `
         <div class="hud-row-main">
           <div class="hud-group">
@@ -584,7 +637,9 @@
           <div class="relic-bar hud-desktop-only">${relicsHtml}</div>
 
           <div class="hud-group">
+            ${hudAcctHtml}
             <button class="hud-btn" id="btn-view-deck">🃏 ${run.deck.length}</button>
+            <button class="hud-btn hud-desktop-only" id="btn-hud-lb">🏆 排行</button>
             <button class="hud-btn hud-desktop-only" id="btn-compendium">📚 图鉴</button>
             <button class="hud-btn hud-desktop-only" id="btn-guide">？ 指南</button>
             <button class="hud-btn hud-desktop-only" id="btn-mute">${AD.Audio.muted ? '🔇' : '🔊'}</button>
@@ -637,6 +692,10 @@
       });
 
       this.topHud.querySelector('#btn-view-deck').onclick = () => this.openPileModal('当前完整卡组', run.deck);
+      const acctBtn = this.topHud.querySelector('#btn-hud-account');
+      if (acctBtn) acctBtn.onclick = () => this.openAccountModal('profile');
+      const lbBtn = this.topHud.querySelector('#btn-hud-lb');
+      if (lbBtn) lbBtn.onclick = () => this.openLeaderboardModal();
       const compBtn = this.topHud.querySelector('#btn-compendium');
       if (compBtn) compBtn.onclick = () => this.openCompendiumModal();
       const guideBtn = this.topHud.querySelector('#btn-guide');
@@ -706,6 +765,67 @@
         </div>`;
       }).join('');
 
+      const acc = AD.Account ? AD.Account.getActiveAccount() : null;
+      const esc = AD.Account ? AD.Account.escapeHtml : (s => String(s || ''));
+      let commanderBarHtml = '';
+      if (acc) {
+        const rankInfo = AD.Account.getRankInfo(acc.xp || 0);
+        const achCount = (acc.achievements || []).length;
+        const achTotal = AD.Account.ACHIEVEMENTS.length;
+        const cloudTag = AD.Account.isCloudEnabled()
+          ? `<span style="color:#34d399">☁ 云端已连</span>`
+          : `<span style="color:#7dd3fc">🔐 独立档案</span>`;
+        commanderBarHtml = `
+          <div class="commander-bar">
+            <div class="commander-bar-left">
+              ${AD.Account.crestSvg(acc.uid, 48)}
+              <div class="commander-ident">
+                <div class="commander-name-line">
+                  <span class="commander-name">${esc(acc.username)}</span>
+                  <span class="commander-code-chip" id="btn-copy-cmd-code" title="点击复制专属指挥官编号">#${esc(acc.code)}</span>
+                  <span class="rank-pill" style="color:${rankInfo.current.color}">${rankInfo.current.icon} Lv.${rankInfo.current.level} ${esc(rankInfo.current.title)}</span>
+                  ${acc.isGuest ? `<span class="guest-pill" id="btn-upgrade-guest">游客 · 点此转正</span>` : ''}
+                </div>
+                <div class="commander-sub-line">
+                  <span>${esc(acc.motto || '星辰大海，牌阵为锋')}</span>
+                  <span>·</span>
+                  <span>XP <div class="xp-mini-track"><div class="xp-mini-fill" style="width:${rankInfo.pct}%"></div></div> ${acc.xp || 0}${rankInfo.next ? '/' + rankInfo.next.xp : ' MAX'}</span>
+                  <span>·</span>
+                  <span>🏅 ${achCount}/${achTotal}</span>
+                  <span>·</span>
+                  ${cloudTag}
+                </div>
+              </div>
+            </div>
+            <div class="commander-bar-actions">
+              <button class="btn-secondary" id="btn-open-account" style="padding:8px 14px; font-size:13px;">🪪 档案 / 换号</button>
+              <button class="btn-secondary" id="btn-open-lb" style="padding:8px 14px; font-size:13px; border-color:rgba(250,204,21,0.5); color:#fde047;">🏆 排行榜</button>
+            </div>
+          </div>
+        `;
+      } else {
+        commanderBarHtml = `
+          <div class="commander-bar">
+            <div class="commander-bar-left">
+              ${AD.Account.crestSvg('preview_new_commander', 44)}
+              <div class="commander-ident">
+                <div class="commander-name-line">
+                  <span class="commander-name">尚未创建专属指挥官账号</span>
+                  <span class="rank-pill" style="color:#38bdf8">✦ 每人独一无二星徽 &amp; 编号</span>
+                </div>
+                <div class="commander-sub-line">
+                  <span>创建后享独立自动存档、军衔勋章、换手机同步口令与好友排行榜 PK</span>
+                </div>
+              </div>
+            </div>
+            <div class="commander-bar-actions">
+              <button class="btn-continue" id="btn-open-welcome" style="padding:8px 16px; font-size:13px;">✦ 领取专属账号</button>
+              <button class="btn-secondary" id="btn-open-lb" style="padding:8px 14px; font-size:13px; border-color:rgba(250,204,21,0.5); color:#fde047;">🏆 排行榜</button>
+            </div>
+          </div>
+        `;
+      }
+
       this.screenRoot.innerHTML = `
         <div class="title-screen">
           <div class="title-hero">
@@ -713,6 +833,7 @@
             <h1 class="title-main">星渊牌阵 · AETHER DECK</h1>
             <p class="title-sub">四大星域史诗战役 · 42 张超频卡牌 · 20 件星际遗物 · 19 艘 Blender 3D 实模战舰</p>
           </div>
+          ${commanderBarHtml}
           ${resumeHtml}
           <div class="ship-grid">${shipsHtml}</div>
           <div class="title-actions">
@@ -731,6 +852,22 @@
         </div>
       `;
 
+      const copyCodeBtn = this.screenRoot.querySelector('#btn-copy-cmd-code');
+      if (copyCodeBtn && acc) {
+        copyCodeBtn.onclick = async () => {
+          const ok = await this._copyText(`${acc.username} #${acc.code}`);
+          this.showToast(ok ? `✦ 已复制指挥官编号：#${acc.code}` : `你的指挥官编号：#${acc.code}`);
+        };
+      }
+      const upgradeGuestBtn = this.screenRoot.querySelector('#btn-upgrade-guest');
+      if (upgradeGuestBtn) upgradeGuestBtn.onclick = () => this.openAccountModal('profile');
+      const openAcctBtn = this.screenRoot.querySelector('#btn-open-account');
+      if (openAcctBtn) openAcctBtn.onclick = () => this.openAccountModal('profile');
+      const openWelcomeBtn = this.screenRoot.querySelector('#btn-open-welcome');
+      if (openWelcomeBtn) openWelcomeBtn.onclick = () => this.openWelcomeModal();
+      const openLbBtn = this.screenRoot.querySelector('#btn-open-lb');
+      if (openLbBtn) openLbBtn.onclick = () => this.openLeaderboardModal();
+
       const contBtn = this.screenRoot.querySelector('#btn-continue-run');
       if (contBtn) contBtn.onclick = () => AD.Game.continueSavedRun();
       this.screenRoot.querySelectorAll('.ship-card').forEach(el => {
@@ -741,6 +878,10 @@
         };
       });
       this.screenRoot.querySelector('#btn-launch').onclick = () => {
+        if (AD.Account && AD.Account.needsOnboarding()) {
+          AD.Account.registerAccount({ isGuest: true, avatarShip: this.selectedShipId });
+          AD.Game.stats = AD.Game._loadStats();
+        }
         if (saved) {
           this.openNewGameConfirmModal(saved);
         } else {
@@ -1519,10 +1660,41 @@
     // === VICTORY / DEFEAT ===
     renderEnd(victory) {
       const run = AD.Game.run;
+      const report = AD.Game.lastRunReport;
+      const acc = AD.Account ? AD.Account.getActiveAccount() : null;
+      const esc = AD.Account ? AD.Account.escapeHtml : (s => String(s || ''));
       const relicsHtml = run.relics.map(rid => {
         const r = AD.Data.RELICS[rid];
         return `<div class="relic-chip" style="color:${r.color}" title="${r.name}：${r.desc}">${AD.Art.relicSvg(r.icon)}</div>`;
       }).join('');
+
+      let reportHtml = '';
+      if (report && acc) {
+        const achPills = (report.newlyUnlocked || []).map(a =>
+          `<span class="new-ach-pill">${a.icon} 新解锁勋章：${esc(a.name)}</span>`
+        ).join('');
+        reportHtml = `
+          <div class="run-report-card">
+            <div class="run-report-top">
+              <div style="display:flex; align-items:center; gap:9px;">
+                ${AD.Account.crestSvg(acc.uid, 34)}
+                <div>
+                  <div style="font-size:13.5px; font-weight:900; color:#f8fafc;">${esc(acc.username)} <span style="font-family:monospace; color:#7dd3fc; font-size:11.5px;">#${esc(acc.code)}</span></div>
+                  <div style="font-size:12px; color:#94a3b8;">
+                    军衔经验 <strong style="color:#38bdf8">+${report.xpEarned} XP</strong>
+                    ${report.rankedUp ? ` · <strong style="color:#facc15">🎉 晋升 ${esc(report.newRank.title)}!</strong>` : ` · ${esc(report.newRank.title)}`}
+                  </div>
+                </div>
+              </div>
+              <div style="text-align:right;">
+                <div style="font-size:11px; color:#94a3b8;">本局综合评分（已入榜）</div>
+                <div style="font-size:20px; font-weight:900; color:#facc15;">🏆 ${report.entry.score}</div>
+              </div>
+            </div>
+            ${achPills ? `<div class="new-ach-strip">${achPills}</div>` : ''}
+          </div>
+        `;
+      }
 
       const actInfo = AD.Data.ACTS[run.act || 1] || AD.Data.ACTS[1];
       this.screenRoot.innerHTML = `
@@ -1535,16 +1707,18 @@
             <p style="margin:0; color:#cbd5e1; text-align:center;">
               ${victory ? `你驾驶【${run.ship.name}】横跨全部四大星域，击败四大关底霸主，完成了传奇牌阵构筑！` : `你的舰队止步于【${actInfo.name}】第 ${run.actFloor || run.floor}/${run.actMaxFloors || actInfo.layers} 层。调整构筑思路，再次向星渊发起突围吧！`}
             </p>
+            ${reportHtml}
             <div class="summary-grid">
               <div class="summary-cell"><strong>${actInfo.shortName}</strong><span>最高抵达星域</span></div>
-              <div class="summary-cell"><strong>${run.kills}</strong><span>击毁敌舰</span></div>
+              <div class="summary-cell"><strong>${run.turns || 1} 回合</strong><span>累计作战回合</span></div>
               <div class="summary-cell"><strong>${run.maxCombo} 连</strong><span>最高单回合连击</span></div>
-              <div class="summary-cell"><strong>${run.relics.length}</strong><span>收集遗物数</span></div>
+              <div class="summary-cell"><strong>${run.kills} 舰</strong><span>击毁敌舰总数</span></div>
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">${relicsHtml}</div>
-            <div style="display:flex; gap:12px; margin-top:6px; flex-wrap:wrap; justify-content:center;">
+            <div style="display:flex; gap:10px; margin-top:6px; flex-wrap:wrap; justify-content:center;">
               <button class="btn-primary" id="btn-retry">✦ 再来一局（${run.ship.code}）</button>
-              <button class="btn-secondary" id="btn-end-share">📤 分享给朋友</button>
+              ${report ? `<button class="btn-continue" id="btn-copy-pk" style="padding:10px 18px; font-size:13.5px;">⚔ 复制战绩发群PK</button>` : ''}
+              <button class="btn-secondary" id="btn-end-lb" style="border-color:rgba(250,204,21,0.5); color:#fde047;">🏆 荣耀排行榜</button>
               <button class="btn-secondary" id="btn-back-title">返回舰队整备页</button>
             </div>
           </div>
@@ -1552,18 +1726,40 @@
       `;
 
       this.screenRoot.querySelector('#btn-retry').onclick = () => AD.Game.startNewRun(run.ship.id);
-      this.screenRoot.querySelector('#btn-end-share').onclick = () => this.shareGame();
+      const pkBtn = this.screenRoot.querySelector('#btn-copy-pk');
+      if (pkBtn && report) {
+        pkBtn.onclick = async () => {
+          const ok = await this._copyText(report.challengeText);
+          this.showToast(ok ? '⚔ 战绩挑战码已复制！快发到微信群让好友导入PK吧！' : '复制失败，请进排行榜页面手动复制');
+        };
+      }
+      this.screenRoot.querySelector('#btn-end-lb').onclick = () => this.openLeaderboardModal();
       this.screenRoot.querySelector('#btn-back-title').onclick = () => AD.Game.returnToTitle();
     }
 
-    // === MODALS (DECK / UPGRADE COMPARE / COMPENDIUM / GUIDE) ===
+    // === MODALS (MOBILE MENU / ACCOUNT / LEADERBOARD / DECK / UPGRADE / COMPENDIUM / GUIDE) ===
     openMobileMenuModal() {
       this.modalState = { type: 'mobile_menu' };
+      const acc = AD.Account ? AD.Account.getActiveAccount() : null;
+      const esc = AD.Account ? AD.Account.escapeHtml : (s => String(s || ''));
+      const rankInfo = acc ? AD.Account.getRankInfo(acc.xp || 0) : null;
+      const accHeader = acc ? `
+        <div style="display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:12px; background:rgba(12,26,56,0.9); border:1px solid rgba(56,189,248,0.4);">
+          ${AD.Account.crestSvg(acc.uid, 38)}
+          <div style="min-width:0; flex:1;">
+            <div style="font-size:14px; font-weight:900; color:#f8fafc;">${esc(acc.username)}</div>
+            <div style="font-size:11px; color:#7dd3fc; font-family:monospace;">#${esc(acc.code)} · <span style="color:${rankInfo.current.color}">${esc(rankInfo.current.title)}</span></div>
+          </div>
+        </div>
+      ` : '';
       const bodyHtml = `
         <div style="display:flex; flex-direction:column; gap:10px; width:100%; max-width:320px;">
-          <div style="text-align:center; font-size:12.5px; color:#34d399; padding:6px 10px; border-radius:10px; background:rgba(52,211,153,0.1); border:1px solid rgba(52,211,153,0.3);">
-            💾 你的航行进度已实时自动保存
+          ${accHeader}
+          <div style="text-align:center; font-size:12px; color:#34d399; padding:5px 10px; border-radius:10px; background:rgba(52,211,153,0.1); border:1px solid rgba(52,211,153,0.3);">
+            💾 你的航行进度已实时自动保存（独立账号隔离）
           </div>
+          <button class="btn-secondary" id="mm-account">🪪 指挥官档案 / 换号 / 同步</button>
+          <button class="btn-secondary" id="mm-lb" style="border-color:rgba(250,204,21,0.5); color:#fde047;">🏆 好友 / 荣耀排行榜</button>
           <button class="btn-secondary" id="mm-comp">📚 星渊全图鉴</button>
           <button class="btn-secondary" id="mm-guide">？ 玩法与机制指南</button>
           <button class="btn-secondary" id="mm-mute">${AD.Audio.muted ? '🔇 开启游戏音效' : '🔊 关闭游戏音效'}</button>
@@ -1572,6 +1768,8 @@
         </div>
       `;
       this._showModal('战术菜单', bodyHtml);
+      this.modalRoot.querySelector('#mm-account').onclick = () => { this.closeModal(); this.openAccountModal('profile'); };
+      this.modalRoot.querySelector('#mm-lb').onclick = () => { this.closeModal(); this.openLeaderboardModal(); };
       this.modalRoot.querySelector('#mm-comp').onclick = () => { this.closeModal(); this.openCompendiumModal(); };
       this.modalRoot.querySelector('#mm-guide').onclick = () => { this.closeModal(); this.openGuideModal(); };
       this.modalRoot.querySelector('#mm-mute').onclick = () => { AD.Audio.toggleMute(); this.renderTopHud(); this.openMobileMenuModal(); };
@@ -1810,6 +2008,750 @@
         </div>
       `;
       this._showModal('星渊牌阵 · 战术指南', bodyHtml);
+    }
+
+    // === FIRST-LAUNCH WELCOME / UNIQUE COMMANDER REGISTRATION MODAL ===
+    openWelcomeModal(draft = null) {
+      this.modalState = { type: 'welcome' };
+      const esc = AD.Account.escapeHtml;
+      if (!this._previewIdentity) this._previewIdentity = AD.Account.generateIdentityPreview();
+      const state = Object.assign({
+        username: '',
+        password: '',
+        avatarShip: this.selectedShipId || 'aegis',
+        error: ''
+      }, draft || {});
+      const legacyNotice = AD.Account.hasLegacyData()
+        ? `<div class="acct-notice">💾 检测到你之前已有航行存档与生涯战绩，领取专属指挥官账号后将 <b>100% 自动继承</b>！</div>`
+        : '';
+
+      const shipBtns = AD.Data.SHIPS.map(s => `
+        <button type="button" class="ship-pick-btn ${state.avatarShip === s.id ? 'active' : ''}" data-pick-ship="${s.id}">
+          ${AD.Art.ship3DHtml(s.id, s.name)}
+          <span style="color:${s.color}">${s.code}</span>
+        </button>
+      `).join('');
+
+      const bodyHtml = `
+        <div class="acct-panel" style="max-width:460px;">
+          <div style="text-align:center; font-size:13px; color:#cbd5e1; line-height:1.6;">
+            每位指挥官都将生成 <b>独一无二的星际几何徽章</b> 与 <b>专属编号</b>，<br>
+            享独立自动存档、军衔勋章、换机同步口令与微信好友排行榜 PK！
+          </div>
+          ${legacyNotice}
+          <div class="crest-preview-box">
+            ${AD.Account.crestSvg(this._previewIdentity.uid, 60)}
+            <div style="flex:1; min-width:0;">
+              <div style="font-size:11px; color:#94a3b8; font-weight:700;">专属星际族徽 · 全宇宙唯一编号</div>
+              <div style="font-family:monospace; font-size:17px; font-weight:900; color:#7dd3fc; margin-top:2px;">#${esc(this._previewIdentity.code)}</div>
+            </div>
+            <button type="button" class="btn-secondary" id="btn-reroll-crest" style="padding:7px 11px; font-size:12px;">🎲 换星徽</button>
+          </div>
+
+          <div class="acct-field">
+            <label>指挥官昵称（2～14字，将展示在排行榜与好友战报中）</label>
+            <div class="acct-input-row">
+              <input class="acct-input" id="wel-name" type="text" maxlength="14" placeholder="输入独特代号，例如：星尘零号" value="${esc(state.username)}" />
+              <button type="button" class="btn-secondary" id="btn-rand-name" style="padding:9px 11px; font-size:12px; white-space:nowrap;">🎲 随机</button>
+            </div>
+          </div>
+
+          <div class="acct-field">
+            <label>登录密码（选填 · 4位以上，用于本机多账号切换防误登）</label>
+            <input class="acct-input" id="wel-pass" type="password" maxlength="24" placeholder="留空则免密一键切换" value="${esc(state.password)}" />
+          </div>
+
+          <div class="acct-field">
+            <label>选择默认旗舰形象</label>
+            <div class="ship-picker-row">${shipBtns}</div>
+          </div>
+
+          ${state.error ? `<div class="acct-error">⚠ ${esc(state.error)}</div>` : ''}
+
+          <button type="button" class="btn-continue" id="btn-wel-submit" style="width:100%; padding:12px 18px;">✦ 领取专属指挥官账号并启航</button>
+
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; padding-top:4px;">
+            <button type="button" class="hud-btn" id="btn-wel-import">📲 已有同步口令？直接导入</button>
+            <button type="button" class="hud-btn" id="btn-wel-guest" style="color:#94a3b8;">先以游客快速试玩</button>
+          </div>
+        </div>
+      `;
+
+      this._showModal('✦ 注册专属指挥官账号', bodyHtml);
+      const nameInput = this.modalRoot.querySelector('#wel-name');
+      const passInput = this.modalRoot.querySelector('#wel-pass');
+
+      this.modalRoot.querySelector('#btn-reroll-crest').onclick = () => {
+        AD.Audio.play('click');
+        this._previewIdentity = AD.Account.generateIdentityPreview();
+        this.openWelcomeModal({ username: nameInput.value, password: passInput.value, avatarShip: state.avatarShip });
+      };
+      this.modalRoot.querySelector('#btn-rand-name').onclick = () => {
+        AD.Audio.play('click');
+        nameInput.value = AD.Account.randomCallsign();
+      };
+      this.modalRoot.querySelectorAll('[data-pick-ship]').forEach(btn => {
+        btn.onclick = () => {
+          AD.Audio.play('click');
+          this.openWelcomeModal({ username: nameInput.value, password: passInput.value, avatarShip: btn.dataset.pickShip });
+        };
+      });
+      this.modalRoot.querySelector('#btn-wel-submit').onclick = () => {
+        const res = AD.Account.registerAccount({
+          username: nameInput.value,
+          password: passInput.value,
+          avatarShip: state.avatarShip,
+          presetUid: this._previewIdentity.uid,
+          isGuest: false
+        });
+        if (!res.ok) {
+          this.openWelcomeModal({ username: nameInput.value, password: passInput.value, avatarShip: state.avatarShip, error: res.error });
+          return;
+        }
+        this._previewIdentity = null;
+        this.selectedShipId = res.account.avatarShip;
+        AD.Audio.play('resonance');
+        this.closeModal();
+        AD.Game.reloadAccountState();
+        this.showToast(res.migratedLegacy
+          ? `✦ 欢迎指挥官【${res.account.username}】！已自动继承历史存档与战绩`
+          : `✦ 指挥官【${res.account.username}】(#${res.account.code}) 档案已建立！`, 3000);
+      };
+      this.modalRoot.querySelector('#btn-wel-import').onclick = () => {
+        this._onboardDismissed = true;
+        this.openAccountModal('sync');
+      };
+      this.modalRoot.querySelector('#btn-wel-guest').onclick = () => {
+        this._onboardDismissed = true;
+        const res = AD.Account.registerAccount({ isGuest: true, avatarShip: state.avatarShip });
+        this.closeModal();
+        AD.Game.reloadAccountState();
+        if (res.ok) this.showToast(`已创建游客档案【${res.account.username}】，随时可在主页转正！`, 2600);
+      };
+    }
+
+    // === COMMANDER ACCOUNT CENTER (PROFILE / SWITCH & CREATE / CROSS-DEVICE SYNC / CLOUD) ===
+    openAccountModal(tab = null, opts = {}) {
+      if (tab) this.accountTab = tab;
+      this.modalState = { type: 'account', tab: this.accountTab };
+      const esc = AD.Account.escapeHtml;
+      const acc = AD.Account.getActiveAccount();
+      const accounts = AD.Account.listAccounts();
+
+      const tabsHtml = `
+        <div class="acct-tabs">
+          <button type="button" class="acct-tab-btn ${this.accountTab === 'profile' ? 'active' : ''}" data-atab="profile">👤 我的档案</button>
+          <button type="button" class="acct-tab-btn ${this.accountTab === 'switch' ? 'active' : ''}" data-atab="switch">🔄 切换/新建 (${accounts.length})</button>
+          <button type="button" class="acct-tab-btn ${this.accountTab === 'sync' ? 'active' : ''}" data-atab="sync">📲 换机同步</button>
+          <button type="button" class="acct-tab-btn ${this.accountTab === 'cloud' ? 'active' : ''}" data-atab="cloud">☁ 云端配置</button>
+        </div>
+      `;
+
+      let contentHtml = '';
+
+      if (this.accountTab === 'profile') {
+        if (!acc) {
+          contentHtml = `
+            <div class="acct-form-card" style="text-align:center;">
+              <div style="color:#cbd5e1; font-size:14px;">当前尚未登录任何指挥官账号</div>
+              <button type="button" class="btn-continue" id="btn-go-welcome">✦ 立即创建专属账号</button>
+            </div>
+          `;
+        } else {
+          const rankInfo = AD.Account.getRankInfo(acc.xp || 0);
+          const st = acc.stats || {};
+          const achCards = AD.Account.ACHIEVEMENTS.map(a => {
+            const ok = (acc.achievements || []).includes(a.id);
+            return `<div class="ach-card ${ok ? 'unlocked' : ''}" style="--ach-col:${a.color}">
+              <div class="ach-title">${a.icon} ${esc(a.name)} ${ok ? '<span style="color:#34d399;font-size:10px">✓</span>' : ''}</div>
+              <div class="ach-desc">${esc(a.desc)}</div>
+            </div>`;
+          }).join('');
+          const shipBtns = AD.Data.SHIPS.map(s => `
+            <button type="button" class="ship-pick-btn ${(opts.editShip || acc.avatarShip) === s.id ? 'active' : ''}" data-edit-ship="${s.id}">
+              ${AD.Art.ship3DHtml(s.id, s.name)}
+              <span style="color:${s.color}">${s.code}</span>
+            </button>
+          `).join('');
+
+          contentHtml = `
+            <div class="acct-hero-card">
+              ${AD.Account.crestSvg(acc.uid, 66)}
+              <div style="flex:1; min-width:180px;">
+                <div class="commander-name-line">
+                  <span style="font-size:19px; font-weight:900; color:#fff;">${esc(acc.username)}</span>
+                  <span class="commander-code-chip" id="btn-prof-copy-id">#${esc(acc.code)}</span>
+                </div>
+                <div style="display:flex; align-items:center; gap:8px; margin-top:5px; flex-wrap:wrap;">
+                  <span class="rank-pill" style="color:${rankInfo.current.color}">${rankInfo.current.icon} Lv.${rankInfo.current.level} ${esc(rankInfo.current.title)}</span>
+                  <span style="font-size:12px; color:#94a3b8;">XP ${acc.xp || 0}${rankInfo.next ? ' / ' + rankInfo.next.xp : '（满级）'}</span>
+                </div>
+                <div class="xp-mini-track" style="width:100%; max-width:240px; height:7px; margin-top:6px;"><div class="xp-mini-fill" style="width:${rankInfo.pct}%"></div></div>
+                <div style="font-size:12px; color:#cbd5e1; margin-top:6px;">“${esc(acc.motto || '星辰大海，牌阵为锋')}”</div>
+              </div>
+              <div class="acct-hero-ship">${AD.Art.ship3DHtml(acc.avatarShip, acc.username)}</div>
+            </div>
+
+            ${acc.isGuest ? `<div class="acct-notice" style="border-color:rgba(250,204,21,0.55); color:#fde047; background:rgba(250,204,21,0.1);">⚠ 当前为游客体验档案，在下方修改为你自己的独特昵称并保存即可立即转正！</div>` : ''}
+
+            <div class="summary-grid">
+              <div class="summary-cell"><strong>${st.runs || 0}</strong><span>总出航次数</span></div>
+              <div class="summary-cell"><strong>${st.wins || 0}</strong><span>终极通关次数</span></div>
+              <div class="summary-cell"><strong>${st.bestWinTurns ? st.bestWinTurns + ' 回合' : '—'}</strong><span>最快通关记录</span></div>
+              <div class="summary-cell"><strong>${st.bestCombo || 0} 连</strong><span>最高单回合连击</span></div>
+            </div>
+
+            <div class="acct-form-card">
+              <div class="acct-form-title"><span>🏅 星渊成就勋章墙</span><span style="font-size:12px; color:#38bdf8;">${(acc.achievements || []).length} / ${AD.Account.ACHIEVEMENTS.length}</span></div>
+              <div class="ach-grid">${achCards}</div>
+            </div>
+
+            <div class="acct-form-card">
+              <div class="acct-form-title"><span>✏ 编辑指挥官资料${acc.isGuest ? '（保存即转正）' : ''}</span></div>
+              <div class="acct-field">
+                <label>指挥官昵称（2～14字）</label>
+                <input class="acct-input" id="edit-name" type="text" maxlength="14" value="${esc(opts.editName != null ? opts.editName : acc.username)}" />
+              </div>
+              <div class="acct-field">
+                <label>个性宣言（最多32字）</label>
+                <input class="acct-input" id="edit-motto" type="text" maxlength="32" value="${esc(opts.editMotto != null ? opts.editMotto : (acc.motto || ''))}" placeholder="星辰大海，牌阵为锋" />
+              </div>
+              <div class="acct-field">
+                <label>旗舰形象</label>
+                <div class="ship-picker-row">${shipBtns}</div>
+              </div>
+              <div class="acct-field">
+                <label>${acc.passHash ? '修改登录密码（留空保持原密码）' : '设置登录密码（选填 · 4位以上）'}</label>
+                <input class="acct-input" id="edit-pass" type="password" maxlength="24" placeholder="留空不修改" />
+              </div>
+              ${opts.error ? `<div class="acct-error">⚠ ${esc(opts.error)}</div>` : ''}
+              <button type="button" class="btn-primary" id="btn-save-profile" style="padding:10px 18px;">💾 保存指挥官资料</button>
+            </div>
+          `;
+        }
+      } else if (this.accountTab === 'switch') {
+        if (!this._previewIdentity) this._previewIdentity = AD.Account.generateIdentityPreview();
+        const rowsHtml = accounts.map(a => {
+          const isCur = acc && a.uid === acc.uid;
+          const rInfo = AD.Account.getRankInfo(a.xp || 0);
+          const hasSave = !!AD.Account.loadSavedRunRaw(a.uid);
+          const lockIcon = a.passHash ? '🔒' : '';
+          const needPwBox = opts.unlockUid === a.uid;
+          return `
+            <div class="acct-row ${isCur ? 'current' : ''}">
+              <div class="acct-row-left">
+                ${AD.Account.crestSvg(a.uid, 38)}
+                <div style="min-width:0; flex:1;">
+                  <div style="font-size:14px; font-weight:900; color:#f8fafc;">
+                    ${esc(a.username)} ${lockIcon} ${isCur ? '<span class="lb-tag self">当前登录</span>' : ''}
+                  </div>
+                  <div style="font-size:11.5px; color:#94a3b8; display:flex; gap:7px; flex-wrap:wrap;">
+                    <span style="font-family:monospace; color:#7dd3fc;">#${esc(a.code)}</span>
+                    <span style="color:${rInfo.current.color}">${esc(rInfo.current.title)}</span>
+                    <span>通关 ${a.stats ? (a.stats.wins || 0) : 0}</span>
+                    ${hasSave ? '<span style="color:#34d399;">💾 有未完航行</span>' : ''}
+                  </div>
+                </div>
+              </div>
+              <div class="acct-row-actions">
+                ${isCur ? '' : `<button type="button" class="btn-secondary" data-switch-uid="${a.uid}" style="padding:6px 12px; font-size:12px;">切换登录</button>`}
+                ${accounts.length > 1 && !isCur ? `<button type="button" class="hud-btn" data-del-uid="${a.uid}" title="删除本机此账号" style="color:#fb7185;">🗑</button>` : ''}
+              </div>
+              ${needPwBox ? `
+                <div style="width:100%; display:flex; gap:8px; margin-top:6px;">
+                  <input class="acct-input" id="unlock-pass-input" type="password" placeholder="请输入【${esc(a.username)}】的登录密码" style="padding:7px 10px; font-size:13px;" />
+                  <button type="button" class="btn-continue" id="btn-unlock-confirm" data-uid="${a.uid}" style="padding:7px 14px; font-size:12.5px; white-space:nowrap;">验证进入</button>
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }).join('');
+
+        const newShip = opts.newShip || 'aegis';
+        const newShipBtns = AD.Data.SHIPS.map(s => `
+          <button type="button" class="ship-pick-btn ${newShip === s.id ? 'active' : ''}" data-new-ship="${s.id}">
+            ${AD.Art.ship3DHtml(s.id, s.name)}
+            <span style="color:${s.color}">${s.code}</span>
+          </button>
+        `).join('');
+
+        contentHtml = `
+          <div class="acct-form-card">
+            <div class="acct-form-title"><span>📋 本机已注册指挥官（每个账号独立存档互不干扰）</span></div>
+            <div class="acct-list">${rowsHtml || '<div style="color:#94a3b8;font-size:13px;">暂无账号</div>'}</div>
+            ${opts.switchError ? `<div class="acct-error">⚠ ${esc(opts.switchError)}</div>` : ''}
+          </div>
+
+          <div class="acct-form-card">
+            <div class="acct-form-title"><span>✦ 注册新的独特指挥官账号</span></div>
+            <div class="crest-preview-box">
+              ${AD.Account.crestSvg(this._previewIdentity.uid, 52)}
+              <div style="flex:1;">
+                <div style="font-size:11px; color:#94a3b8;">新账号专属星徽与唯一编号</div>
+                <div style="font-family:monospace; font-size:16px; font-weight:900; color:#7dd3fc;">#${esc(this._previewIdentity.code)}</div>
+              </div>
+              <button type="button" class="btn-secondary" id="btn-new-reroll" style="padding:6px 10px; font-size:12px;">🎲 换星徽</button>
+            </div>
+            <div class="acct-field">
+              <label>新指挥官昵称（不可与本机已有账号重名）</label>
+              <div class="acct-input-row">
+                <input class="acct-input" id="new-acct-name" type="text" maxlength="14" placeholder="输入独特昵称" value="${esc(opts.newName || '')}" />
+                <button type="button" class="btn-secondary" id="btn-new-rand" style="padding:9px 11px; font-size:12px; white-space:nowrap;">🎲 随机</button>
+              </div>
+            </div>
+            <div class="acct-field">
+              <label>登录密码（选填 · 4位以上）</label>
+              <input class="acct-input" id="new-acct-pass" type="password" maxlength="24" placeholder="留空则免密切换" value="${esc(opts.newPass || '')}" />
+            </div>
+            <div class="acct-field">
+              <label>旗舰形象</label>
+              <div class="ship-picker-row">${newShipBtns}</div>
+            </div>
+            ${opts.createError ? `<div class="acct-error">⚠ ${esc(opts.createError)}</div>` : ''}
+            <button type="button" class="btn-continue" id="btn-create-acct" style="width:100%; padding:10px 18px;">✦ 创建并切换到新指挥官</button>
+          </div>
+        `;
+      } else if (this.accountTab === 'sync') {
+        const syncCode = acc ? AD.Account.exportSyncCode() : '';
+        contentHtml = `
+          <div class="acct-notice">
+            📲 <b>无需注册第三方服务器也能换手机同步！</b><br>
+            同步口令采用 SHA-256 防伪校验，完整打包你的 <b>唯一星徽、编号、军衔勋章、历史战绩</b> 以及 <b>当前打到一半的战局存档</b>。
+          </div>
+
+          ${acc ? `
+          <div class="acct-form-card">
+            <div class="acct-form-title"><span>📤 导出我的账号与进度（发到微信“文件传输助手”）</span></div>
+            <textarea class="acct-textarea selectable-text" id="sync-export-box" readonly>${esc(syncCode)}</textarea>
+            <button type="button" class="btn-continue" id="btn-copy-sync" style="width:100%; padding:10px 16px;">📋 一键复制星渊同步口令</button>
+          </div>
+          ` : ''}
+
+          <div class="acct-form-card">
+            <div class="acct-form-title"><span>📥 从另一台设备导入账号</span></div>
+            <div class="acct-field">
+              <label>粘贴从微信/剪贴板复制的同步口令（AETHER-ACC1-...）</label>
+              <textarea class="acct-textarea selectable-text" id="sync-import-box" placeholder="将 AETHER-ACC1-... 粘贴到这里"></textarea>
+            </div>
+            ${opts.syncError ? `<div class="acct-error">⚠ ${esc(opts.syncError)}</div>` : ''}
+            <button type="button" class="btn-primary" id="btn-do-import-sync" style="width:100%; padding:10px 16px;">📥 验证并恢复我的指挥官账号</button>
+          </div>
+        `;
+      } else if (this.accountTab === 'cloud') {
+        const cfg = AD.Account.getCloudConfig();
+        const enabled = AD.Account.isCloudEnabled();
+        contentHtml = `
+          <div class="acct-notice" style="${enabled ? '' : 'background:rgba(56,189,248,0.1); border-color:rgba(56,189,248,0.4); color:#bae6fd;'}">
+            ${enabled
+              ? `☁ <b>Supabase 实时云端已连接</b>（状态：${esc(AD.Account.cloudStatus)}）！你的档案、存档与战绩将自动同步至云端。`
+              : `💡 <b>当前为开箱即用模式（本地多账号 + 加密同步口令 + 微信战绩PK码）</b>。<br>等你方便在电脑端配置免费 Supabase 项目并执行仓库内 <code>supabase/schema.sql</code> 后，在此填入 URL 和 anon key 即可秒切全服实时云同步！`}
+          </div>
+          <div class="acct-form-card">
+            <div class="acct-form-title"><span>🔌 Supabase 云端连接器（选配）</span></div>
+            <div class="acct-field">
+              <label>Supabase Project URL</label>
+              <input class="acct-input" id="cloud-url" type="text" placeholder="https://xxxxxxxx.supabase.co" value="${esc(cfg ? cfg.url : '')}" />
+            </div>
+            <div class="acct-field">
+              <label>Supabase anon public key（仅公开 key，切勿填 service_role）</label>
+              <input class="acct-input" id="cloud-key" type="text" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..." value="${esc(cfg ? cfg.anonKey : '')}" />
+            </div>
+            ${opts.cloudError ? `<div class="acct-error">⚠ ${esc(opts.cloudError)}</div>` : ''}
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" class="btn-continue" id="btn-cloud-save" style="flex:1; padding:10px 14px;">🔌 保存并测试云端连接</button>
+              ${enabled ? `<button type="button" class="btn-secondary" id="btn-cloud-clear">断开云端</button>` : ''}
+            </div>
+          </div>
+        `;
+      }
+
+      this._showModal('🪪 指挥官账号中心', `<div class="acct-panel">${tabsHtml}${contentHtml}</div>`);
+
+      // Tab switches
+      this.modalRoot.querySelectorAll('[data-atab]').forEach(btn => {
+        btn.onclick = () => {
+          AD.Audio.play('click');
+          this.openAccountModal(btn.dataset.atab);
+        };
+      });
+
+      // Profile tab handlers
+      if (this.accountTab === 'profile') {
+        const goWel = this.modalRoot.querySelector('#btn-go-welcome');
+        if (goWel) goWel.onclick = () => this.openWelcomeModal();
+        const copyId = this.modalRoot.querySelector('#btn-prof-copy-id');
+        if (copyId && acc) {
+          copyId.onclick = async () => {
+            const ok = await this._copyText(`${acc.username} #${acc.code}`);
+            this.showToast(ok ? `✦ 已复制编号 #${acc.code}` : `编号：#${acc.code}`);
+          };
+        }
+        let chosenShip = opts.editShip || (acc ? acc.avatarShip : 'aegis');
+        this.modalRoot.querySelectorAll('[data-edit-ship]').forEach(btn => {
+          btn.onclick = () => {
+            AD.Audio.play('click');
+            const nm = this.modalRoot.querySelector('#edit-name').value;
+            const mt = this.modalRoot.querySelector('#edit-motto').value;
+            this.openAccountModal('profile', { editName: nm, editMotto: mt, editShip: btn.dataset.editShip });
+          };
+        });
+        const saveBtn = this.modalRoot.querySelector('#btn-save-profile');
+        if (saveBtn) {
+          saveBtn.onclick = () => {
+            const nm = this.modalRoot.querySelector('#edit-name').value;
+            const mt = this.modalRoot.querySelector('#edit-motto').value;
+            const pw = this.modalRoot.querySelector('#edit-pass').value;
+            const res = AD.Account.updateProfile({ username: nm, motto: mt, avatarShip: chosenShip, newPassword: pw });
+            if (!res.ok) {
+              this.openAccountModal('profile', { editName: nm, editMotto: mt, editShip: chosenShip, error: res.error });
+              return;
+            }
+            this.selectedShipId = res.account.avatarShip;
+            AD.Audio.play('buff');
+            this.render();
+            this.openAccountModal('profile');
+            this.showToast(`✦ 指挥官【${res.account.username}】资料已更新！`);
+          };
+        }
+      }
+
+      // Switch / Create tab handlers
+      if (this.accountTab === 'switch') {
+        this.modalRoot.querySelectorAll('[data-switch-uid]').forEach(btn => {
+          btn.onclick = () => {
+            const uid = btn.dataset.switchUid;
+            const target = AD.Account.store.accounts[uid];
+            if (!target) return;
+            if (target.passHash) {
+              this.openAccountModal('switch', { unlockUid: uid });
+              return;
+            }
+            AD.Game.saveRunState();
+            const res = AD.Account.loginAccount(uid, '');
+            if (res.ok) {
+              this.selectedShipId = res.account.avatarShip;
+              AD.Audio.play('buff');
+              this.closeModal();
+              AD.Game.reloadAccountState();
+              this.showToast(`🔄 已切换至指挥官【${res.account.username}】(#${res.account.code})`);
+            }
+          };
+        });
+        const unlockBtn = this.modalRoot.querySelector('#btn-unlock-confirm');
+        if (unlockBtn) {
+          unlockBtn.onclick = () => {
+            const uid = unlockBtn.dataset.uid;
+            const pw = (this.modalRoot.querySelector('#unlock-pass-input') || {}).value || '';
+            AD.Game.saveRunState();
+            const res = AD.Account.loginAccount(uid, pw);
+            if (!res.ok) {
+              this.openAccountModal('switch', { unlockUid: uid, switchError: res.error });
+              return;
+            }
+            this.selectedShipId = res.account.avatarShip;
+            AD.Audio.play('buff');
+            this.closeModal();
+            AD.Game.reloadAccountState();
+            this.showToast(`🔄 验证通过！欢迎回来【${res.account.username}】`);
+          };
+        }
+        this.modalRoot.querySelectorAll('[data-del-uid]').forEach(btn => {
+          btn.onclick = () => {
+            const uid = btn.dataset.delUid;
+            const target = AD.Account.store.accounts[uid];
+            if (!target) return;
+            if (btn.dataset.armed !== '1') {
+              btn.dataset.armed = '1';
+              btn.textContent = '确认删?';
+              this.showToast(`再次点击按钮以删除本机账号【${target.username}】`, 2400);
+              return;
+            }
+            AD.Account.deleteAccount(uid);
+            AD.Audio.play('slash');
+            this.openAccountModal('switch');
+            this.showToast(`已移除本机账号【${target.username}】`);
+          };
+        });
+
+        const newNameEl = this.modalRoot.querySelector('#new-acct-name');
+        const newPassEl = this.modalRoot.querySelector('#new-acct-pass');
+        const curNewShip = opts.newShip || 'aegis';
+        this.modalRoot.querySelector('#btn-new-reroll').onclick = () => {
+          AD.Audio.play('click');
+          this._previewIdentity = AD.Account.generateIdentityPreview();
+          this.openAccountModal('switch', { newName: newNameEl.value, newPass: newPassEl.value, newShip: curNewShip });
+        };
+        this.modalRoot.querySelector('#btn-new-rand').onclick = () => {
+          AD.Audio.play('click');
+          newNameEl.value = AD.Account.randomCallsign();
+        };
+        this.modalRoot.querySelectorAll('[data-new-ship]').forEach(btn => {
+          btn.onclick = () => {
+            AD.Audio.play('click');
+            this.openAccountModal('switch', { newName: newNameEl.value, newPass: newPassEl.value, newShip: btn.dataset.newShip });
+          };
+        });
+        this.modalRoot.querySelector('#btn-create-acct').onclick = () => {
+          AD.Game.saveRunState();
+          const res = AD.Account.registerAccount({
+            username: newNameEl.value,
+            password: newPassEl.value,
+            avatarShip: curNewShip,
+            presetUid: this._previewIdentity.uid,
+            isGuest: false
+          });
+          if (!res.ok) {
+            this.openAccountModal('switch', { newName: newNameEl.value, newPass: newPassEl.value, newShip: curNewShip, createError: res.error });
+            return;
+          }
+          this._previewIdentity = null;
+          this.selectedShipId = res.account.avatarShip;
+          AD.Audio.play('resonance');
+          this.closeModal();
+          AD.Game.reloadAccountState();
+          this.showToast(`✦ 新指挥官【${res.account.username}】(#${res.account.code}) 已创建并登录！`, 3000);
+        };
+      }
+
+      // Sync tab handlers
+      if (this.accountTab === 'sync') {
+        const copySyncBtn = this.modalRoot.querySelector('#btn-copy-sync');
+        if (copySyncBtn) {
+          copySyncBtn.onclick = async () => {
+            const box = this.modalRoot.querySelector('#sync-export-box');
+            const ok = await this._copyText(box.value);
+            this.showToast(ok ? '📋 星渊同步口令已复制！去另一台设备粘贴即可恢复全部进度' : '请长按上方文本框全选复制');
+          };
+        }
+        const impBtn = this.modalRoot.querySelector('#btn-do-import-sync');
+        if (impBtn) {
+          impBtn.onclick = () => {
+            const raw = (this.modalRoot.querySelector('#sync-import-box') || {}).value || '';
+            AD.Game.saveRunState();
+            const res = AD.Account.importSyncCode(raw);
+            if (!res.ok) {
+              this.openAccountModal('sync', { syncError: res.error });
+              return;
+            }
+            this.selectedShipId = res.account.avatarShip;
+            AD.Audio.play('resonance');
+            this.closeModal();
+            AD.Game.reloadAccountState();
+            this.showToast(`✦ 已成功恢复指挥官【${res.account.username}】${res.hasRunSave ? '（含未完航行存档！）' : ''}`, 3200);
+          };
+        }
+      }
+
+      // Cloud tab handlers
+      if (this.accountTab === 'cloud') {
+        const saveCloudBtn = this.modalRoot.querySelector('#btn-cloud-save');
+        if (saveCloudBtn) {
+          saveCloudBtn.onclick = async () => {
+            const url = this.modalRoot.querySelector('#cloud-url').value;
+            const key = this.modalRoot.querySelector('#cloud-key').value;
+            const setRes = AD.Account.setCloudConfig(url, key);
+            if (!setRes.ok) {
+              this.openAccountModal('cloud', { cloudError: setRes.error });
+              return;
+            }
+            saveCloudBtn.textContent = '⏳ 正在测试连接...';
+            saveCloudBtn.disabled = true;
+            const test = await AD.Account.testCloudConnection();
+            if (!test.ok) {
+              this.openAccountModal('cloud', { cloudError: '连接失败：' + test.error + '（请确认已执行 supabase/schema.sql）' });
+              return;
+            }
+            await AD.Account.syncProfileToCloud();
+            await AD.Account.pullCloudLeaderboard();
+            AD.Audio.play('resonance');
+            this.render();
+            this.openAccountModal('cloud');
+            this.showToast('☁ Supabase 实时云端连接成功！');
+          };
+        }
+        const clrCloudBtn = this.modalRoot.querySelector('#btn-cloud-clear');
+        if (clrCloudBtn) {
+          clrCloudBtn.onclick = () => {
+            AD.Account.clearCloudConfig();
+            this.render();
+            this.openAccountModal('cloud');
+            this.showToast('已切回本地独立账号 + 同步口令模式');
+          };
+        }
+      }
+    }
+
+    // === FRIENDS & HALL OF FAME LEADERBOARD MODAL ===
+    openLeaderboardModal(tab = null, opts = {}) {
+      if (tab) this.lbTab = tab;
+      this.modalState = { type: 'leaderboard', tab: this.lbTab };
+      const esc = AD.Account.escapeHtml;
+      const showImport = !!opts.showImport;
+      const data = AD.Account.getLeaderboard({
+        tab: this.lbTab,
+        includeNpc: this.lbIncludeNpc,
+        query: this.lbSearchQuery
+      });
+      const myBest = AD.Account.getBestEntryForAccount();
+
+      const tabsHtml = `
+        <div class="acct-tabs">
+          <button type="button" class="acct-tab-btn ${this.lbTab === 'score' ? 'active' : ''}" data-ltab="score">👑 综合荣耀榜</button>
+          <button type="button" class="acct-tab-btn ${this.lbTab === 'speed' ? 'active' : ''}" data-ltab="speed">⚡ 极速通关榜</button>
+          <button type="button" class="acct-tab-btn ${this.lbTab === 'combo' ? 'active' : ''}" data-ltab="combo">🔥 最高连击榜</button>
+        </div>
+      `;
+
+      const pkBarHtml = `
+        <div style="display:flex; gap:8px; flex-wrap:wrap; width:100%;">
+          <button type="button" class="btn-continue" id="btn-lb-copy-mine" style="flex:1; padding:9px 12px; font-size:12.5px;${!myBest ? ' opacity:0.5;' : ''}" ${!myBest ? 'disabled' : ''}>
+            ⚔ ${myBest ? '复制我的最佳战绩发群PK' : '完成任意一局即可生成PK战报'}
+          </button>
+          <button type="button" class="btn-secondary" id="btn-lb-toggle-imp" style="flex:1; padding:9px 12px; font-size:12.5px;">
+            📥 ${showImport ? '收起导入框' : '导入好友战绩码'}
+          </button>
+          ${AD.Account.isCloudEnabled() ? `<button type="button" class="hud-btn" id="btn-lb-cloud-pull">☁ 刷新云榜</button>` : ''}
+        </div>
+      `;
+
+      const importBoxHtml = showImport ? `
+        <div class="acct-form-card">
+          <div class="acct-form-title"><span>📥 粘贴好友在微信群发的战绩挑战消息（整段粘贴即可）</span></div>
+          <textarea class="acct-textarea selectable-text" id="lb-friend-input" placeholder="直接整段粘贴好友的【星渊牌阵 · 指挥官战报】或 AETHER-RUN1-... 代码"></textarea>
+          ${opts.importError ? `<div class="acct-error">⚠ ${esc(opts.importError)}</div>` : ''}
+          <button type="button" class="btn-primary" id="btn-lb-do-imp" style="padding:9px 16px;">✦ 防伪验证并拉入排行榜</button>
+        </div>
+      ` : '';
+
+      const toolbarHtml = `
+        <div class="lb-toolbar">
+          <input class="acct-input lb-search" id="lb-search-input" type="text" placeholder="🔍 搜指挥官昵称或 #CMD 编号..." value="${esc(this.lbSearchQuery)}" />
+          <label class="lb-check">
+            <input type="checkbox" id="lb-npc-check" ${this.lbIncludeNpc ? 'checked' : ''} />
+            <span>显示 AI 标杆对手</span>
+          </label>
+        </div>
+        <div id="lb-my-rank-line" style="font-size:12px; color:#7dd3fc; font-weight:800;">${data.myBestRank ? `✦ 你当前在本榜排名：第 <b>${data.myBestRank}</b> / ${data.total} 名` : ''}</div>
+      `;
+
+      const buildRowsHtml = (lbData) => lbData.rows.length ? lbData.rows.map(row => {
+        const e = row.entry;
+        const medal = row.rank === 1 ? '🥇' : (row.rank === 2 ? '🥈' : (row.rank === 3 ? '🥉' : `#${row.rank}`));
+        const topCls = row.rank <= 3 ? `top-${row.rank}` : '';
+        const tagHtml = row.isSelf
+          ? `<span class="lb-tag self">我</span>`
+          : (row.isNpc
+            ? `<span class="lb-tag npc">AI标杆</span>`
+            : (e.source === 'cloud' ? `<span class="lb-tag cloud">云端</span>` : `<span class="lb-tag friend">好友</span>`));
+        const actInfo = (AD.Data.ACTS && AD.Data.ACTS[e.actReached]) || { shortName: `第${e.actReached}幕`, color: '#38bdf8' };
+        const ship = AD.Data.SHIPS.find(s => s.id === e.shipId) || AD.Data.SHIPS[0];
+
+        let primaryMetric = `<div class="lb-score">🏆 ${e.score}</div><div class="lb-sub">${e.cleared ? '👑 终极通关' : `${actInfo.shortName} · ${e.floorReached}层`}</div>`;
+        if (this.lbTab === 'speed') {
+          primaryMetric = `<div class="lb-score" style="color:#34d399;">⚡ ${e.turns} 回合</div><div class="lb-sub">👑 通关 · 评分 ${e.score}</div>`;
+        } else if (this.lbTab === 'combo') {
+          primaryMetric = `<div class="lb-score" style="color:#fb923c;">🔥 ${e.maxCombo} 连击</div><div class="lb-sub">${e.cleared ? '👑 通关' : actInfo.shortName} · ${e.turns}回合</div>`;
+        }
+
+        return `
+          <div class="lb-row ${topCls} ${row.isSelf ? 'is-self' : ''}">
+            <div class="lb-rank-num">${medal}</div>
+            <div class="lb-player">
+              ${AD.Account.crestSvg(e.uid, 36)}
+              <div class="lb-player-meta">
+                <div class="lb-player-name">
+                  <span>${esc(e.username)}</span>
+                  ${tagHtml}
+                </div>
+                <div class="lb-sub">
+                  <span style="font-family:monospace; color:#7dd3fc;">#${esc(e.code)}</span>
+                  · <span style="color:${ship.color}">${ship.code}</span>
+                  · ${e.turns}回合 · ${e.maxCombo}连击
+                </div>
+              </div>
+            </div>
+            <div class="lb-metrics">
+              <div class="lb-metric-col">${primaryMetric}</div>
+            </div>
+          </div>
+        `;
+      }).join('') : `
+        <div class="acct-form-card" style="text-align:center; color:#94a3b8; font-size:13px;">
+          ${this.lbTab === 'speed' ? '尚无击败「创世欧米茄」的通关记录，快来拿下首杀吧！' : '没有匹配的指挥官战绩，快去完成一局或导入好友战绩码吧！'}
+        </div>
+      `;
+
+      this._showModal('🏆 星渊荣耀排行榜', `<div class="acct-panel">${tabsHtml}${pkBarHtml}${importBoxHtml}${toolbarHtml}<div class="lb-list" id="lb-list-wrap">${buildRowsHtml(data)}</div></div>`);
+
+      this.modalRoot.querySelectorAll('[data-ltab]').forEach(btn => {
+        btn.onclick = () => {
+          AD.Audio.play('click');
+          this.openLeaderboardModal(btn.dataset.ltab, { showImport });
+        };
+      });
+      const copyMine = this.modalRoot.querySelector('#btn-lb-copy-mine');
+      if (copyMine && myBest) {
+        copyMine.onclick = async () => {
+          const msg = AD.Account.formatChallengeMessage(myBest);
+          const ok = await this._copyText(msg);
+          this.showToast(ok ? '⚔ 最佳战绩挑战报已复制！发到微信群让朋友们导入PK！' : '复制失败，请稍后重试', 3000);
+        };
+      }
+      this.modalRoot.querySelector('#btn-lb-toggle-imp').onclick = () => {
+        AD.Audio.play('click');
+        this.openLeaderboardModal(this.lbTab, { showImport: !showImport });
+      };
+      const doImp = this.modalRoot.querySelector('#btn-lb-do-imp');
+      if (doImp) {
+        doImp.onclick = () => {
+          const raw = (this.modalRoot.querySelector('#lb-friend-input') || {}).value || '';
+          const res = AD.Account.importFriendChallenge(raw);
+          if (!res.ok) {
+            this.openLeaderboardModal(this.lbTab, { showImport: true, importError: res.error });
+            return;
+          }
+          AD.Audio.play('resonance');
+          this.openLeaderboardModal(this.lbTab, { showImport: false });
+          this.showToast(`🏆 已验证并导入好友【${res.entry.username}】战绩（评分 ${res.entry.score}）！`, 3200);
+        };
+      }
+      const searchEl = this.modalRoot.querySelector('#lb-search-input');
+      if (searchEl) {
+        searchEl.oninput = () => {
+          this.lbSearchQuery = searchEl.value;
+          const nextData = AD.Account.getLeaderboard({
+            tab: this.lbTab,
+            includeNpc: this.lbIncludeNpc,
+            query: this.lbSearchQuery
+          });
+          const listWrap = this.modalRoot.querySelector('#lb-list-wrap');
+          const rankLine = this.modalRoot.querySelector('#lb-my-rank-line');
+          if (listWrap) listWrap.innerHTML = buildRowsHtml(nextData);
+          if (rankLine) rankLine.innerHTML = nextData.myBestRank ? `✦ 你当前在本榜排名：第 <b>${nextData.myBestRank}</b> / ${nextData.total} 名` : '';
+        };
+      }
+      const npcCheck = this.modalRoot.querySelector('#lb-npc-check');
+      if (npcCheck) {
+        npcCheck.onchange = () => {
+          this.lbIncludeNpc = npcCheck.checked;
+          this.openLeaderboardModal(this.lbTab, { showImport });
+        };
+      }
+      const pullBtn = this.modalRoot.querySelector('#btn-lb-cloud-pull');
+      if (pullBtn) {
+        pullBtn.onclick = async () => {
+          pullBtn.textContent = '⏳ 同步中...';
+          pullBtn.disabled = true;
+          const res = await AD.Account.pullCloudLeaderboard();
+          if (res.ok) {
+            this.openLeaderboardModal(this.lbTab, { showImport });
+            this.showToast(`☁ 已从云端拉取 ${res.count} 条全服战绩！`);
+          } else {
+            this.openLeaderboardModal(this.lbTab, { showImport });
+            this.showToast('云端拉取失败：' + res.error);
+          }
+        };
+      }
     }
 
     _showModal(title, bodyHtml, extraHeaderHtml = '') {
