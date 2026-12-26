@@ -915,9 +915,9 @@
       this.screenRoot.innerHTML = `
         <div class="title-screen">
           <div class="title-hero">
-            <div class="title-kicker">5 UNIQUE CLASSES · 4-ACT CAMPAIGN · BLENDER 3D FLEET</div>
-            <h1 class="title-main">星渊牌阵 · AETHER DECK</h1>
-            <p class="title-sub">5 艘独立职业旗舰 · 83 张专属牌阵与主动大招 · 3 档星渊难度 · 21 艘 Blender 3D 实模战舰</p>
+            <div class="title-kicker"><span>AETHER DECK</span></div>
+            <h1 class="title-main">星渊牌阵</h1>
+            <p class="title-sub">构筑星舰牌阵 · 跃迁无尽星渊</p>
           </div>
           ${commanderBarHtml}
           ${resumeHtml}
