@@ -812,8 +812,11 @@
         const target = alive[Math.floor(Math.random() * alive.length)];
         const idx = c.enemies.indexOf(target);
         const ea = this.stage ? this.stage.getEnemyAnchor(idx, c.enemies.length) : { x: 700, y: 300 };
-        AD.Audio.play('laser');
-        if (this.stage) this.stage.spawnBeam(pAnchor.x + 25, pAnchor.y - 28, ea.x, ea.y, '#34d399', 6, 0.24);
+        AD.Audio.play('nexus_drone');
+        if (this.stage) {
+          if (this.stage.playDroneVolley) this.stage.playDroneVolley(ea);
+          else this.stage.spawnBeam(pAnchor.x + 25, pAnchor.y - 28, ea.x, ea.y, '#34d399', 6, 0.24);
+        }
         this._dealDamageToEnemy(target, dmg, true);
         if (times > 1 && t < times - 1) await sleep(180);
       }
@@ -879,7 +882,9 @@
           if (e.hp <= 0) return;
           if (this.stage) {
             const ea = this.stage.getEnemyAnchor(i, c.enemies.length);
-            this.stage.spawnBeam(pAnchor.x + 42, pAnchor.y, ea.x, ea.y, '#38bdf8', 14, 0.36, true);
+            if (this.stage.spawnAfterimages) this.stage.spawnAfterimages(pAnchor.x, pAnchor.y, ea.x - 50, ea.y, 'aegis', '#38bdf8', 3, 0.36);
+            this.stage.spawnBeam(pAnchor.x + 42, pAnchor.y, ea.x, ea.y, '#38bdf8', 14, 0.38, true);
+            this.stage.spawnSlash(ea.x, ea.y, '#fde047', 1.35, -0.45);
           }
           this._dealDamageToEnemy(e, 18, true);
         });
@@ -890,8 +895,9 @@
           if (e.hp <= 0) continue;
           const ea = this.stage ? this.stage.getEnemyAnchor(i, c.enemies.length) : { x: 700, y: 300 };
           if (this.stage) {
-            this.stage.spawnOrbital(ea.x, ea.y, '#fb923c', 0.56);
-            this.stage.spawnRing(ea.x, ea.y, '#fde047', 145, 0.48, 4.5);
+            this.stage.spawnOrbital(ea.x, ea.y, '#fb923c', 0.58);
+            if (this.stage.spawnSolarFlare) this.stage.spawnSolarFlare(ea.x, ea.y, 175, 0.64);
+            this.stage.spawnRing(ea.x, ea.y, '#fde047', 155, 0.48, 4.8);
           }
           this._dealDamageToEnemy(e, 22, true);
           if (e.hp > 0) {
@@ -904,24 +910,35 @@
         c.player.status.thorns = (c.player.status.thorns || 0) + 8;
         c.player.status.retainShield = (c.player.status.retainShield || 0) + 15;
         const shockDmg = Math.max(8, Math.floor(c.player.block * 0.5));
+        if (this.stage) {
+          this.stage.spawnSigil(pAnchor.x, pAnchor.y, '#2dd4bf', 'shield', 0.9);
+          this.stage.spawnRing(pAnchor.x, pAnchor.y, '#2dd4bf', 280, 0.6, 5.5);
+        }
         c.enemies.forEach((e, i) => {
           if (e.hp <= 0) return;
           if (this.stage) {
             const ea = this.stage.getEnemyAnchor(i, c.enemies.length);
+            if (this.stage.spawnShieldWave) this.stage.spawnShieldWave(pAnchor.x + 42, pAnchor.y, ea.x, ea.y, '#2dd4bf', 82, 0.38);
             this.stage.spawnBeam(pAnchor.x + 42, pAnchor.y, ea.x, ea.y, '#2dd4bf', 14, 0.34, true);
           }
           this._dealDamageToEnemy(e, shockDmg, true);
         });
         if (this.stage) this.stage.spawnFloatingText(pAnchor.x, pAnchor.y - 66, `+32盾 +8反制 震荡${shockDmg}!`, '#2dd4bf', 21);
       } else if (skill.id === 'spectre_execute') {
+        if (this.stage && this.stage.dimScreen) this.stage.dimScreen(0.54);
         c.enemies.forEach((e, i) => {
           if (e.hp <= 0) return;
           this._applyMark(e, 8);
           e.status.vulnerable = (e.status.vulnerable || 0) + 2;
           if (this.stage) {
             const ea = this.stage.getEnemyAnchor(i, c.enemies.length);
-            this.stage.spawnSlash(ea.x, ea.y, '#e879f9', 1.45, -0.5);
-            this.stage.spawnSlash(ea.x, ea.y, '#f43f5e', 1.35, 0.6);
+            if (this.stage.spawnAfterimages) this.stage.spawnAfterimages(pAnchor.x, pAnchor.y, ea.x - 42, ea.y, 'spectre', '#e879f9', 4, 0.42);
+            if (this.stage.spawnExecCut) {
+              this.stage.spawnExecCut(ea.x, ea.y, -0.48, '#f43f5e', 300, 0.48);
+              this.stage.spawnExecCut(ea.x, ea.y, 0.56, '#e879f9', 270, 0.44);
+            }
+            this.stage.spawnSlash(ea.x, ea.y, '#e879f9', 1.5, -0.5);
+            this.stage.spawnSlash(ea.x, ea.y, '#f43f5e', 1.4, 0.6);
           }
         });
         for (let hit = 0; hit < 2; hit++) {
@@ -935,7 +952,14 @@
       } else if (skill.id === 'nexus_swarm') {
         c.player.status.drone = (c.player.status.drone || 0) + 6;
         c.player.energy += 2;
-        if (this.stage) this.stage.spawnFloatingText(pAnchor.x, pAnchor.y - 62, '+6僚机 +2⚡ 双重齐射!', '#34d399', 22);
+        if (this.stage) {
+          if (this.stage.dimScreen) this.stage.dimScreen(0.35);
+          if (this.stage.spawnChronoRipple) {
+            this.stage.spawnChronoRipple(pAnchor.x, pAnchor.y, 310, '#34d399', 0.8);
+            this.stage.spawnChronoRipple(pAnchor.x, pAnchor.y, 220, '#a855f7', 0.68);
+          }
+          this.stage.spawnFloatingText(pAnchor.x, pAnchor.y - 62, '+6僚机 +2⚡ 双重齐射!', '#34d399', 22);
+        }
         await this._fireDrones(2);
       }
 
@@ -1346,10 +1370,11 @@
       this.pushLog('我方', `施放【${def.displayName}】${targetEnemy ? `→ ${targetEnemy.def.name}` : ''}（${parts.join('，') || def.castTag}）`, typeCol);
 
       // Brief wind-up charge for heavy weapons or powers (only when visual stage exists)
-      if (this.stage && (def.vfx === 'beam' || def.vfx === 'heavy' || def.vfx === 'orbital' || def.vfx === 'singularity')) {
+      const chargeVfx = new Set(['beam', 'heavy', 'orbital', 'singularity', 'solar_beam', 'solar_sweep', 'star_salvo', 'shield_wave', 'psi_singularity']);
+      if (this.stage && chargeVfx.has(def.vfx)) {
         this.stage.triggerPlayerCharge(typeCol, 1);
         this.notify();
-        await sleep(170);
+        await sleep(165);
       }
 
       const pAnchor = this.stage ? this.stage.getPlayerAnchor() : { x: 220, y: 300 };
@@ -1365,9 +1390,39 @@
           targetEnemy = remAlive[0];
         }
 
-        const audioKey = (def.vfx === 'orbital' || def.vfx === 'singularity' || def.vfx === 'beam' || def.vfx === 'emp' || def.vfx === 'detonate')
-          ? 'heavy'
-          : (def.vfx === 'plasma' ? 'burn' : (def.vfx === 'darkslash' ? 'slash' : (def.vfx === 'power' || def.vfx === 'warp' || def.vfx === 'drone' ? 'buff' : (def.vfx === 'rapid' || def.vfx === 'lance' || def.vfx === 'lightning' ? 'laser' : def.vfx))));
+        const audioMap = {
+          star_pulse: 'laser',
+          star_slash: 'aegis_star',
+          star_salvo: 'aegis_star',
+          solar_fire: 'burn',
+          solar_sweep: 'heavy',
+          solar_detonate: 'explode',
+          solar_beam: 'heavy',
+          shield_ram: 'bastion_ram',
+          shield_wave: 'bastion_ram',
+          fortress_dome: 'shield',
+          shadow_dart: 'slash',
+          shadow_mark: 'buff',
+          shadow_execute: 'spectre_exec',
+          psi_ray: 'laser',
+          drone_deploy: 'nexus_drone',
+          chrono_stasis: 'nexus_chrono',
+          psi_singularity: 'nexus_chrono',
+          orbital: 'heavy',
+          singularity: 'nexus_chrono',
+          beam: 'heavy',
+          emp: 'heavy',
+          detonate: 'explode',
+          plasma: 'burn',
+          darkslash: 'spectre_exec',
+          power: 'buff',
+          warp: 'buff',
+          drone: 'nexus_drone',
+          rapid: 'laser',
+          lance: 'laser',
+          lightning: 'laser'
+        };
+        const audioKey = audioMap[def.vfx] || def.vfx;
         AD.Audio.play(audioKey);
 
         const aliveAnchors = this.stage
@@ -1378,11 +1433,11 @@
           : null;
 
         if (this.stage) {
-          this.stage.playCardVfx(def.vfx, pAnchor, targetAnchor, def.target === 'all', aliveAnchors);
+          this.stage.playCardVfx(def.vfx, pAnchor, targetAnchor, def.target === 'all', aliveAnchors, def.classId);
         }
 
-        // Wait briefly for arcing plasma projectile to travel before numbers pop!
-        if (this.stage && def.vfx === 'plasma') {
+        // Wait briefly for arcing plasma/solar projectile to travel before numbers pop!
+        if (this.stage && (def.vfx === 'plasma' || def.vfx === 'solar_fire')) {
           await sleep(175);
         }
 

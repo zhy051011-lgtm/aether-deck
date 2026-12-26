@@ -440,7 +440,7 @@
     // =======================================================================
     aegis_pulse: {
       id: 'aegis_pulse', classId: 'aegis', name: '天枢脉冲', type: 'attack', rarity: 'starter',
-      target: 'enemy', art: 'laser', vfx: 'laser', keywords: ['combo'],
+      target: 'enemy', art: 'laser', vfx: 'star_pulse', keywords: ['combo'],
       castTag: '天枢轻型脉冲炮疾射',
       base: { cost: 1, dmg: 6, comboReq: 1, comboBonus: 2 },
       upgraded: { dmg: 8, comboBonus: 4 },
@@ -456,7 +456,7 @@
     },
     quantum_slash: {
       id: 'quantum_slash', classId: 'aegis', name: '量子斩击', type: 'attack', rarity: 'starter',
-      target: 'enemy', art: 'slash', vfx: 'slash', keywords: ['vulnerable'],
+      target: 'enemy', art: 'slash', vfx: 'star_slash', keywords: ['vulnerable'],
       castTag: '高能光刃切裂敌舰护甲',
       base: { cost: 1, dmg: 7, vuln: 2 },
       upgraded: { dmg: 10, vuln: 3 },
@@ -472,7 +472,7 @@
     },
     zero_shot: {
       id: 'zero_shot', classId: 'aegis', name: '零点快射', type: 'attack', rarity: 'common',
-      target: 'enemy', art: 'rapid', vfx: 'rapid', keywords: ['combo'],
+      target: 'enemy', art: 'rapid', vfx: 'star_pulse', keywords: ['combo'],
       castTag: '零能耗高频速射压制',
       base: { cost: 0, dmg: 4, comboReq: 2, comboBonus: 4 },
       upgraded: { dmg: 6, comboBonus: 6 },
@@ -484,7 +484,7 @@
     },
     photon_flurry: {
       id: 'photon_flurry', classId: 'aegis', name: '光子连斩', type: 'attack', rarity: 'common',
-      target: 'enemy', art: 'flurry', vfx: 'slash', keywords: ['combo'],
+      target: 'enemy', art: 'flurry', vfx: 'star_slash', keywords: ['combo'],
       castTag: '多重交叉光刃连环劈斩',
       base: { cost: 1, dmg: 4, hits: 2, comboReq: 3, comboHits: 3 },
       upgraded: { dmg: 5, hits: 2, comboHits: 3 },
@@ -512,7 +512,7 @@
     },
     slipstream_cut: {
       id: 'slipstream_cut', classId: 'aegis', name: '滑流回能斩', type: 'attack', rarity: 'common',
-      target: 'enemy', art: 'slash', vfx: 'slash', keywords: ['combo'],
+      target: 'enemy', art: 'slash', vfx: 'star_slash', keywords: ['combo'],
       castTag: '顺滑曲速切入 · 连击充能',
       base: { cost: 1, dmg: 6, draw: 1, comboReq: 3, comboEnergy: 1 },
       upgraded: { dmg: 9, draw: 1, comboReq: 2, comboEnergy: 1 },
@@ -531,7 +531,7 @@
     },
     nova_salvo: {
       id: 'nova_salvo', classId: 'aegis', name: '终极齐射', type: 'attack', rarity: 'uncommon',
-      target: 'enemy', art: 'salvo', vfx: 'heavy', keywords: ['combo'],
+      target: 'enemy', art: 'salvo', vfx: 'star_salvo', keywords: ['combo'],
       castTag: '汇聚本回合连击势能 · 全舰齐射',
       base: { cost: 2, dmg: 7, scalePerCard: 4 },
       upgraded: { dmg: 10, scalePerCard: 5 },
@@ -547,7 +547,7 @@
     },
     infinite_barrage: {
       id: 'infinite_barrage', classId: 'aegis', name: '无限连射', type: 'attack', rarity: 'uncommon',
-      target: 'enemy', art: 'barrage', vfx: 'rapid', keywords: ['block'],
+      target: 'enemy', art: 'barrage', vfx: 'star_pulse', keywords: ['block'],
       castTag: '高射速攻防一体机炮连射',
       base: { cost: 1, dmg: 4, hits: 3, onHitBlock: 2 },
       upgraded: { dmg: 6, hits: 3, onHitBlock: 3 },
@@ -591,7 +591,7 @@
     // =======================================================================
     helios_flare: {
       id: 'helios_flare', classId: 'helios', name: '热核点射', type: 'attack', rarity: 'starter',
-      target: 'enemy', art: 'plasma', vfx: 'plasma', keywords: ['burn'],
+      target: 'enemy', art: 'plasma', vfx: 'solar_fire', keywords: ['burn'],
       castTag: '高温热核弹头点燃船体',
       base: { cost: 1, dmg: 6, burn: 1 },
       upgraded: { dmg: 8, burn: 2 },
@@ -607,7 +607,7 @@
     },
     plasma_bolt: {
       id: 'plasma_bolt', classId: 'helios', name: '等离子弹', type: 'attack', rarity: 'common',
-      target: 'enemy', art: 'plasma', vfx: 'plasma', keywords: ['burn'],
+      target: 'enemy', art: 'plasma', vfx: 'solar_fire', keywords: ['burn'],
       castTag: '抛射炽热等离子火球引燃船体',
       base: { cost: 1, dmg: 5, burn: 4 },
       upgraded: { dmg: 7, burn: 6 },
@@ -615,7 +615,7 @@
     },
     ion_storm: {
       id: 'ion_storm', classId: 'helios', name: '炽焰横扫', type: 'attack', rarity: 'common',
-      target: 'all', art: 'storm', vfx: 'lightning', keywords: ['burn'],
+      target: 'all', art: 'storm', vfx: 'solar_sweep', keywords: ['burn'],
       castTag: '炙热电浆弧光横扫敌阵',
       base: { cost: 1, dmg: 7, burn: 2 },
       upgraded: { dmg: 10, burn: 3 },
@@ -623,7 +623,7 @@
     },
     ember_lance: {
       id: 'ember_lance', classId: 'helios', name: '余烬火矛', type: 'attack', rarity: 'common',
-      target: 'enemy', art: 'lance', vfx: 'plasma', keywords: ['burn'],
+      target: 'enemy', art: 'lance', vfx: 'solar_fire', keywords: ['burn'],
       castTag: '锁定灼烧弱点贯入炙热光矛',
       base: { cost: 1, dmg: 7, bonusIfBurn: 5, burn: 2 },
       upgraded: { dmg: 9, bonusIfBurn: 8, burn: 3 },
@@ -639,7 +639,7 @@
     },
     molten_shell: {
       id: 'molten_shell', classId: 'helios', name: '熔核过载弹', type: 'attack', rarity: 'common',
-      target: 'enemy', art: 'magma', vfx: 'heavy', keywords: ['burn'],
+      target: 'enemy', art: 'magma', vfx: 'solar_detonate', keywords: ['burn'],
       castTag: '超压发射熔核重弹 · 伤敌自灼',
       base: { cost: 1, dmg: 12, burn: 3, selfDmg: 3 },
       upgraded: { dmg: 16, burn: 4, selfDmg: 3 },
@@ -655,7 +655,7 @@
     },
     orbital_strike: {
       id: 'orbital_strike', classId: 'helios', name: '轨道轰炸', type: 'attack', rarity: 'uncommon',
-      target: 'all', art: 'orbital', vfx: 'orbital', keywords: ['burn'],
+      target: 'all', art: 'orbital', vfx: 'solar_sweep', keywords: ['burn'],
       castTag: '锁定天基坐标 · 轨道光柱天降洗地！',
       base: { cost: 2, dmg: 10, burn: 4 },
       upgraded: { dmg: 14, burn: 6 },
@@ -671,7 +671,7 @@
     },
     magma_cascade: {
       id: 'magma_cascade', classId: 'helios', name: '熔岩倾泻', type: 'attack', rarity: 'uncommon',
-      target: 'all', art: 'magma', vfx: 'orbital', keywords: ['burn'],
+      target: 'all', art: 'magma', vfx: 'solar_sweep', keywords: ['burn'],
       castTag: '引燃全屏灼烧热浪吞噬舰队',
       base: { cost: 2, dmg: 8, burnBonusScale: 1 },
       upgraded: { dmg: 11, burnBonusScale: 1.5 },
@@ -679,7 +679,7 @@
     },
     thermo_detonate: {
       id: 'thermo_detonate', classId: 'helios', name: '热核爆燃', type: 'skill', rarity: 'rare',
-      target: 'enemy', art: 'detonate', vfx: 'detonate', keywords: ['burn'],
+      target: 'enemy', art: 'detonate', vfx: 'solar_detonate', keywords: ['burn'],
       castTag: '引爆目标体内热核链式反应！',
       base: { cost: 2, doubleBurn: true, triggerBurn: true },
       upgraded: { cost: 1, doubleBurn: true, triggerBurn: true },
@@ -687,7 +687,7 @@
     },
     fusion_beam: {
       id: 'fusion_beam', classId: 'helios', name: '聚变主炮', type: 'attack', rarity: 'rare',
-      target: 'enemy', art: 'beam', vfx: 'beam', keywords: ['vulnerable'],
+      target: 'enemy', art: 'beam', vfx: 'solar_beam', keywords: ['vulnerable'],
       castTag: '恒星聚变主炮满载蓄能 · 贯星轰击！',
       base: { cost: 3, dmg: 26, vuln: 2 },
       upgraded: { dmg: 35, vuln: 3 },
@@ -703,7 +703,7 @@
     },
     supernova_burst: {
       id: 'supernova_burst', classId: 'helios', name: '超新星爆发', type: 'attack', rarity: 'rare',
-      target: 'all', art: 'supernova', vfx: 'orbital', keywords: ['burn', 'resonance'],
+      target: 'all', art: 'supernova', vfx: 'solar_sweep', keywords: ['burn', 'resonance'],
       castTag: '引爆恒星内核 · 谐振状态下伤害翻倍！',
       base: { cost: 2, dmg: 15, burn: 5, resonanceDouble: true },
       upgraded: { dmg: 21, burn: 7, resonanceDouble: true },
@@ -718,7 +718,7 @@
     // =======================================================================
     bastion_ram: {
       id: 'bastion_ram', classId: 'bastion', name: '重甲撞击', type: 'attack', rarity: 'starter',
-      target: 'enemy', art: 'slam', vfx: 'heavy', keywords: ['block'],
+      target: 'enemy', art: 'slam', vfx: 'shield_ram', keywords: ['block'],
       castTag: '重装甲船首稳健撞击并提盾',
       base: { cost: 1, dmg: 5, block: 3 },
       upgraded: { dmg: 7, block: 5 },
@@ -734,7 +734,7 @@
     },
     aegis_dome: {
       id: 'aegis_dome', classId: 'bastion', name: '穹顶力场', type: 'skill', rarity: 'common',
-      target: 'self', art: 'dome', vfx: 'shield', keywords: ['block'],
+      target: 'self', art: 'dome', vfx: 'fortress_dome', keywords: ['block'],
       castTag: '展开重型多维防御穹顶',
       base: { cost: 2, block: 14 },
       upgraded: { block: 19 },
@@ -742,7 +742,7 @@
     },
     kinetic_slam: {
       id: 'kinetic_slam', classId: 'bastion', name: '动能反冲', type: 'attack', rarity: 'common',
-      target: 'enemy', art: 'slam', vfx: 'heavy', keywords: ['block'],
+      target: 'enemy', art: 'slam', vfx: 'shield_ram', keywords: ['block'],
       castTag: '将护盾势能倾泻为毁灭冲击波',
       base: { cost: 1, dmg: 0, fromBlock: true },
       upgraded: { cost: 0, dmg: 0, fromBlock: true },
@@ -750,7 +750,7 @@
     },
     counter_matrix: {
       id: 'counter_matrix', classId: 'bastion', name: '反制矩阵', type: 'skill', rarity: 'common',
-      target: 'self', art: 'thorns', vfx: 'shield', keywords: ['block', 'thorns'],
+      target: 'self', art: 'thorns', vfx: 'fortress_dome', keywords: ['block', 'thorns'],
       castTag: '部署荆棘反射装甲阵列',
       base: { cost: 1, block: 6, thorns: 3 },
       upgraded: { block: 9, thorns: 5 },
@@ -774,7 +774,7 @@
     },
     bulwark_bash: {
       id: 'bulwark_bash', classId: 'bastion', name: '盾锤震击', type: 'attack', rarity: 'common',
-      target: 'enemy', art: 'citadel', vfx: 'heavy', keywords: ['block', 'weak'],
+      target: 'enemy', art: 'citadel', vfx: 'shield_ram', keywords: ['block', 'weak'],
       castTag: '以重型偏导盾正面碾压敌舰',
       base: { cost: 1, block: 6, dmg: 6, weak: 1 },
       upgraded: { block: 9, dmg: 8, weak: 2 },
@@ -790,7 +790,7 @@
     },
     quantum_stabilize: {
       id: 'quantum_stabilize', classId: 'bastion', name: '量子稳压', type: 'skill', rarity: 'uncommon',
-      target: 'self', art: 'stabilize', vfx: 'shield', keywords: ['block', 'retain'],
+      target: 'self', art: 'stabilize', vfx: 'fortress_dome', keywords: ['block', 'retain'],
       castTag: '锁定力场稳压器 · 跨回合保盾',
       base: { cost: 1, block: 8, retainShield: 14 },
       upgraded: { block: 11, retainShield: 22 },
@@ -798,7 +798,7 @@
     },
     emp_pulse: {
       id: 'emp_pulse', classId: 'bastion', name: '电磁震荡', type: 'attack', rarity: 'uncommon',
-      target: 'all', art: 'emp', vfx: 'emp', keywords: ['block', 'weak'],
+      target: 'all', art: 'emp', vfx: 'shield_wave', keywords: ['block', 'weak'],
       castTag: '引爆广域 EMP 冲击波瘫痪敌阵',
       base: { cost: 2, block: 9, dmg: 7, weak: 2 },
       upgraded: { block: 12, dmg: 10, weak: 3 },
@@ -814,7 +814,7 @@
     },
     shield_overdrive: {
       id: 'shield_overdrive', classId: 'bastion', name: '星盾过载', type: 'skill', rarity: 'rare',
-      target: 'self', art: 'overdrive', vfx: 'shield', keywords: ['block', 'exhaust'],
+      target: 'self', art: 'overdrive', vfx: 'fortress_dome', keywords: ['block', 'exhaust'],
       castTag: '力场发生器过载 · 当前护盾瞬时翻倍！',
       base: { cost: 1, doubleBlock: true, exhaust: true },
       upgraded: { cost: 1, doubleBlock: true, exhaust: false },
@@ -822,7 +822,7 @@
     },
     titanium_citadel: {
       id: 'titanium_citadel', classId: 'bastion', name: '钛金穹城', type: 'skill', rarity: 'rare',
-      target: 'self', art: 'citadel', vfx: 'shield', keywords: ['block', 'retain', 'thorns', 'exhaust'],
+      target: 'self', art: 'citadel', vfx: 'fortress_dome', keywords: ['block', 'retain', 'thorns', 'exhaust'],
       castTag: '降下绝对防御堡垒 · 坚不可摧！',
       base: { cost: 2, block: 18, retainShield: 24, thorns: 4, exhaust: true },
       upgraded: { block: 24, retainShield: 32, thorns: 6, exhaust: true },
@@ -830,7 +830,7 @@
     },
     juggernaut_wave: {
       id: 'juggernaut_wave', classId: 'bastion', name: '重装震荡炮', type: 'attack', rarity: 'rare',
-      target: 'all', art: 'slam', vfx: 'beam', keywords: ['block'],
+      target: 'all', art: 'slam', vfx: 'shield_wave', keywords: ['block'],
       castTag: '将铁壁护盾势能化为全屏冲击波！',
       base: { cost: 2, block: 8, dmg: 0, fromBlock: true },
       upgraded: { block: 12, dmg: 0, fromBlock: true },
@@ -842,7 +842,7 @@
     // =======================================================================
     spectre_dart: {
       id: 'spectre_dart', classId: 'spectre', name: '影针突刺', type: 'attack', rarity: 'starter',
-      target: 'enemy', art: 'viper', vfx: 'rapid', keywords: ['mark'],
+      target: 'enemy', art: 'viper', vfx: 'shadow_dart', keywords: ['mark'],
       castTag: '高速隐形影针刺入装甲并留印',
       base: { cost: 1, dmg: 5, mark: 1 },
       upgraded: { dmg: 7, mark: 2 },
@@ -858,7 +858,7 @@
     },
     shadow_mark: {
       id: 'shadow_mark', classId: 'spectre', name: '猎杀锁定', type: 'skill', rarity: 'common',
-      target: 'enemy', art: 'mark', vfx: 'emp', keywords: ['mark', 'vulnerable'],
+      target: 'enemy', art: 'mark', vfx: 'shadow_mark', keywords: ['mark', 'vulnerable'],
       castTag: '幽影火控打下致命猎杀印记',
       base: { cost: 0, mark: 3, vuln: 1 },
       upgraded: { mark: 5, vuln: 2 },
@@ -866,7 +866,7 @@
     },
     phantom_cut: {
       id: 'phantom_cut', classId: 'spectre', name: '幽影双刃', type: 'attack', rarity: 'common',
-      target: 'enemy', art: 'slash', vfx: 'darkslash', keywords: ['mark'],
+      target: 'enemy', art: 'slash', vfx: 'shadow_execute', keywords: ['mark'],
       castTag: '双联暗影光刃高速交叉掠袭',
       base: { cost: 1, dmg: 4, hits: 2 },
       upgraded: { dmg: 6, hits: 2 },
@@ -874,7 +874,7 @@
     },
     viper_barrage: {
       id: 'viper_barrage', classId: 'spectre', name: '毒蛇连针', type: 'attack', rarity: 'common',
-      target: 'enemy', art: 'viper', vfx: 'rapid', keywords: ['mark'],
+      target: 'enemy', art: 'viper', vfx: 'shadow_dart', keywords: ['mark'],
       castTag: '三连高穿甲影针暴雨倾泻',
       base: { cost: 1, dmg: 3, hits: 3, mark: 1 },
       upgraded: { dmg: 4, hits: 3, mark: 2 },
@@ -898,7 +898,7 @@
     },
     crimson_reap: {
       id: 'crimson_reap', classId: 'spectre', name: '猩红处决', type: 'attack', rarity: 'uncommon',
-      target: 'enemy', art: 'reap', vfx: 'darkslash', keywords: [],
+      target: 'enemy', art: 'reap', vfx: 'shadow_execute', keywords: [],
       castTag: '锁定残血猎物 · 致命斩杀倍伤！',
       base: { cost: 1, dmg: 9, executeDouble: true },
       upgraded: { dmg: 13, executeDouble: true },
@@ -906,7 +906,7 @@
     },
     mark_detonate: {
       id: 'mark_detonate', classId: 'spectre', name: '印记穿刺', type: 'attack', rarity: 'uncommon',
-      target: 'enemy', art: 'mark', vfx: 'darkslash', keywords: ['mark'],
+      target: 'enemy', art: 'mark', vfx: 'shadow_execute', keywords: ['mark'],
       castTag: '精准引爆猎杀标记造成巨额穿刺',
       base: { cost: 1, dmg: 6, markScale: 2 },
       upgraded: { dmg: 8, markScale: 3 },
@@ -930,7 +930,7 @@
     },
     dark_blade: {
       id: 'dark_blade', classId: 'spectre', name: '暗物质刃', type: 'attack', rarity: 'rare',
-      target: 'enemy', art: 'blade', vfx: 'darkslash', keywords: [],
+      target: 'enemy', art: 'blade', vfx: 'shadow_execute', keywords: [],
       castTag: '暗物质裂空斩 · 击杀收割回能',
       base: { cost: 2, dmg: 16, killEnergy: 2, killDraw: 2 },
       upgraded: { dmg: 22, killEnergy: 2, killDraw: 2 },
@@ -938,7 +938,7 @@
     },
     dark_siphon: {
       id: 'dark_siphon', classId: 'spectre', name: '暗能虹吸', type: 'attack', rarity: 'rare',
-      target: 'enemy', art: 'siphon', vfx: 'darkslash', keywords: ['exhaust'],
+      target: 'enemy', art: 'siphon', vfx: 'shadow_execute', keywords: ['exhaust'],
       castTag: '撕裂敌舰核心并汲取生命修复船体',
       base: { cost: 2, dmg: 15, lifesteal: 0.5, exhaust: true },
       upgraded: { dmg: 22, lifesteal: 0.5, exhaust: true },
@@ -946,7 +946,7 @@
     },
     thousand_cuts: {
       id: 'thousand_cuts', classId: 'spectre', name: '千影瞬杀', type: 'attack', rarity: 'rare',
-      target: 'enemy', art: 'cuts', vfx: 'darkslash', keywords: ['mark'],
+      target: 'enemy', art: 'cuts', vfx: 'shadow_execute', keywords: ['mark'],
       castTag: '化作五道幽影光刃瞬间千斩！',
       base: { cost: 2, dmg: 3, hits: 5 },
       upgraded: { dmg: 4, hits: 5 },
@@ -966,7 +966,7 @@
     // =======================================================================
     nexus_ray: {
       id: 'nexus_ray', classId: 'nexus', name: '星枢射线', type: 'attack', rarity: 'starter',
-      target: 'enemy', art: 'laser', vfx: 'laser', keywords: [],
+      target: 'enemy', art: 'laser', vfx: 'psi_ray', keywords: [],
       castTag: '高纯度翡翠灵能光束点射',
       base: { cost: 1, dmg: 7 },
       upgraded: { dmg: 10 },
@@ -982,7 +982,7 @@
     },
     deploy_wingman: {
       id: 'deploy_wingman', classId: 'nexus', name: '弹射僚机', type: 'skill', rarity: 'common',
-      target: 'self', art: 'wingman', vfx: 'drone', keywords: ['block', 'drone'],
+      target: 'self', art: 'wingman', vfx: 'drone_deploy', keywords: ['block', 'drone'],
       castTag: '机库弹射自律战斗僚机入轨',
       base: { cost: 1, block: 4, drone: 2 },
       upgraded: { block: 6, drone: 3 },
@@ -990,7 +990,7 @@
     },
     psi_channel: {
       id: 'psi_channel', classId: 'nexus', name: '灵能导流', type: 'skill', rarity: 'common',
-      target: 'self', art: 'psi', vfx: 'warp', keywords: [],
+      target: 'self', art: 'psi', vfx: 'chrono_stasis', keywords: [],
       castTag: '星环导流补充手牌并蓄能下回合',
       base: { cost: 1, draw: 2, nextEnergy: 1 },
       upgraded: { draw: 3, nextEnergy: 1 },
@@ -998,7 +998,7 @@
     },
     command_volley: {
       id: 'command_volley', classId: 'nexus', name: '齐射指令', type: 'attack', rarity: 'common',
-      target: 'enemy', art: 'volley', vfx: 'heavy', keywords: ['drone'],
+      target: 'enemy', art: 'volley', vfx: 'psi_ray', keywords: ['drone'],
       castTag: '主炮齐射并指令全部僚机立刻追击！',
       base: { cost: 2, dmg: 9, triggerDrones: 1 },
       upgraded: { dmg: 13, triggerDrones: 1 },
@@ -1006,7 +1006,7 @@
     },
     arc_projector: {
       id: 'arc_projector', classId: 'nexus', name: '灵能电弧', type: 'attack', rarity: 'common',
-      target: 'all', art: 'storm', vfx: 'lightning', keywords: ['vulnerable'],
+      target: 'all', art: 'storm', vfx: 'psi_ray', keywords: ['vulnerable'],
       castTag: '广域星能电弧穿透敌方阵型',
       base: { cost: 2, dmg: 11, vuln: 1 },
       upgraded: { dmg: 15, vuln: 2 },
@@ -1022,7 +1022,7 @@
     },
     swarm_drones: {
       id: 'swarm_drones', classId: 'nexus', name: '蜂群僚机', type: 'power', rarity: 'uncommon',
-      target: 'self', art: 'drone', vfx: 'drone', keywords: ['drone'],
+      target: 'self', art: 'drone', vfx: 'drone_deploy', keywords: ['drone'],
       castTag: '弹射整支自主战斗僚机编队入轨',
       base: { cost: 1, drone: 5 },
       upgraded: { drone: 8 },
@@ -1030,7 +1030,7 @@
     },
     drone_overclock: {
       id: 'drone_overclock', classId: 'nexus', name: '僚机超频', type: 'skill', rarity: 'uncommon',
-      target: 'self', art: 'volley', vfx: 'drone', keywords: ['drone'],
+      target: 'self', art: 'volley', vfx: 'drone_deploy', keywords: ['drone'],
       castTag: '超频蜂群指挥链路 · 双重齐射！',
       base: { cost: 1, triggerDrones: 2 },
       upgraded: { cost: 1, drone: 2, triggerDrones: 2 },
@@ -1046,7 +1046,7 @@
     },
     chrono_lens: {
       id: 'chrono_lens', classId: 'nexus', name: '时空聚焦', type: 'skill', rarity: 'uncommon',
-      target: 'self', art: 'scan', vfx: 'warp', keywords: ['block'],
+      target: 'self', art: 'scan', vfx: 'chrono_stasis', keywords: ['block'],
       castTag: '折叠观测视界 · 大量过牌护体',
       base: { cost: 2, block: 10, draw: 3 },
       upgraded: { block: 14, draw: 4 },
@@ -1054,7 +1054,7 @@
     },
     singularity: {
       id: 'singularity', classId: 'nexus', name: '奇点坍缩', type: 'attack', rarity: 'rare',
-      target: 'all', art: 'blackhole', vfx: 'singularity', keywords: ['vulnerable', 'weak', 'exhaust'],
+      target: 'all', art: 'blackhole', vfx: 'psi_singularity', keywords: ['vulnerable', 'weak', 'exhaust'],
       castTag: '在敌阵中央展开人造微型黑洞！',
       base: { cost: 2, dmg: 14, vuln: 2, weak: 2, exhaust: true },
       upgraded: { dmg: 20, vuln: 3, weak: 3, exhaust: true },
@@ -1062,7 +1062,7 @@
     },
     time_stasis: {
       id: 'time_stasis', classId: 'nexus', name: '时间静止', type: 'skill', rarity: 'rare',
-      target: 'self', art: 'stasis', vfx: 'warp', keywords: ['block', 'exhaust'],
+      target: 'self', art: 'stasis', vfx: 'chrono_stasis', keywords: ['block', 'exhaust'],
       castTag: '冻结局部时间流 · 跨回合蓄能爆发',
       base: { cost: 2, block: 18, nextEnergy: 2, draw: 2, exhaust: true },
       upgraded: { block: 24, nextEnergy: 2, draw: 3, exhaust: true },
@@ -1078,7 +1078,7 @@
     },
     omega_salvo: {
       id: 'omega_salvo', classId: 'nexus', name: '欧米茄齐射', type: 'attack', rarity: 'rare',
-      target: 'enemy', art: 'omega', vfx: 'beam', keywords: [],
+      target: 'enemy', art: 'omega', vfx: 'psi_singularity', keywords: [],
       castTag: '全母舰阵列齐射 · 四重贯星毁灭打击！',
       base: { cost: 3, dmg: 10, hits: 4 },
       upgraded: { dmg: 13, hits: 4 },

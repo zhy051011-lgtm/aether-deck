@@ -1555,6 +1555,44 @@
           });
           break;
         }
+        // === 5-CLASS EXCLUSIVE SIGNATURE SFX (v12) ===
+        case 'aegis_star': {
+          // Crystalline Hyper-Orbit Star Blade Shimmer
+          this._sfxTone(now, 'triangle', 660 * jit, 1320 * jit, 0.16, 0.15, 4200, 0.34, 0.26);
+          this._sfxTone(now + 0.04, 'sine', 987.77 * jit, 1480 * jit, 0.22, 0.12, 4600, 0.36, 0.28);
+          this._sfxNoise(now, 0.12, 'bandpass', 3600, 1400, 1.8, 0.16, false, 0.22);
+          break;
+        }
+        case 'bastion_ram': {
+          // Heavy Hex-Shield Wall Kinetic Slam + Crystalline Resonance
+          this._sfxTone(now, 'sine', 150 * jit, 38, 0.32, 0.40, 620, 0.18);
+          this._sfxNoise(now, 0.24, 'lowpass', 1750, 260, 1.3, 0.34, true, 0.24);
+          this._sfxTone(now + 0.02, 'triangle', 493.88 * jit, 739.99 * jit, 0.24, 0.13, 2800, 0.30, 0.14);
+          break;
+        }
+        case 'spectre_exec': {
+          // Cinema "Issen" Shadow Execution Draw + Sub-Bass Snap
+          this._sfxNoise(now, 0.18, 'bandpass', 5200 * jit, 920, 2.2, 0.28, false, 0.28);
+          this._sfxTone(now, 'triangle', 1760 * jit, 420 * jit, 0.16, 0.16, 4400, 0.32, 0.20);
+          this._sfxTone(now + 0.03, 'sine', 160, 34, 0.26, 0.36, 650, 0.18);
+          break;
+        }
+        case 'nexus_chrono': {
+          // Psionic Time-Warp Deep Fold + Emerald Harmonic Bloom
+          this._sfxTone(now, 'sine', 240, 68, 0.44, 0.30, 900, 0.32);
+          [523.25, 659.25, 783.99, 1174.66].forEach((f, i) => {
+            this._sfxTone(now + i * 0.04, 'sine', f, f * 0.992, 0.42, 0.11, 3600, 0.40, 0.32);
+          });
+          break;
+        }
+        case 'nexus_drone': {
+          // Multi-Pod Autonomous Wingman Synchronized Pulse Volley
+          [0, 0.045, 0.09].forEach((off, i) => {
+            this._sfxTone(now + off, 'triangle', (840 + i * 110) * jit, (360 + i * 50) * jit, 0.09, 0.12, 3200, 0.18, 0.14);
+          });
+          this._sfxTone(now, 'sine', 175 * jit, 72, 0.11, 0.18, 800, 0.08);
+          break;
+        }
       }
     }
   }
