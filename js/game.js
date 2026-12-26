@@ -386,6 +386,9 @@
         this.stage.setActTheme(this.run ? (this.run.act || 1) : 1);
         this.stage.setMode(this.screen === 'combat' ? 'combat' : this.screen, this.combat);
       }
+      if (AD.Audio && AD.Audio.syncScene) {
+        AD.Audio.syncScene(this.screen, this.run, this.combat);
+      }
       this.onUpdate();
     }
 
@@ -840,7 +843,7 @@
       c.busy = true;
       this._inUltCast = true;
       this.run.ultCharge = Math.max(0, (this.run.ultCharge || 0) - req);
-      AD.Audio.play('resonance');
+      AD.Audio.play('ultimate');
 
       const pAnchor = this.stage ? this.stage.getPlayerAnchor() : { x: 220, y: 300 };
       if (this.stage) {

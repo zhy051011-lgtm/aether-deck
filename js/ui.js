@@ -57,6 +57,9 @@
       };
 
       this._bindGlobalEvents();
+      if (AD.Audio && AD.Audio.syncScene) {
+        AD.Audio.syncScene(AD.Game.screen, AD.Game.run, AD.Game.combat);
+      }
       this.render();
 
       if (AD.Account && AD.Account.needsOnboarding() && !this._onboardDismissed) {
@@ -663,7 +666,8 @@
             <button class="hud-btn hud-desktop-only" id="btn-hud-lb">🏆 排行</button>
             <button class="hud-btn hud-desktop-only" id="btn-compendium">📚 图鉴</button>
             <button class="hud-btn hud-desktop-only" id="btn-guide">？ 指南</button>
-            <button class="hud-btn hud-desktop-only" id="btn-mute">${AD.Audio.muted ? '🔇' : '🔊'}</button>
+            <button class="hud-btn hud-desktop-only" id="btn-bgm" title="${AD.Audio.bgmMuted ? '开启背景音乐' : '正在播放：' + AD.Audio.getCurrentTrackLabel()}">${AD.Audio.bgmMuted ? '🎵✕' : '🎵'}</button>
+            <button class="hud-btn hud-desktop-only" id="btn-mute" title="${AD.Audio.sfxMuted ? '开启战斗音效' : '关闭战斗音效'}">${AD.Audio.sfxMuted ? '🔇' : '🔊'}</button>
             <button class="hud-btn hud-desktop-only" id="btn-home">⌂</button>
             <button class="hud-btn hud-mobile-only" id="btn-mobile-menu">☰ 菜单</button>
           </div>
@@ -721,8 +725,14 @@
       if (compBtn) compBtn.onclick = () => this.openCompendiumModal();
       const guideBtn = this.topHud.querySelector('#btn-guide');
       if (guideBtn) guideBtn.onclick = () => this.openGuideModal();
+      const bgmBtn = this.topHud.querySelector('#btn-bgm');
+      if (bgmBtn) bgmBtn.onclick = () => {
+        AD.Audio.toggleBgm();
+        this.renderTopHud();
+        this.showToast(AD.Audio.bgmMuted ? '🎵 已关闭背景音乐' : `🎵 正在播放：${AD.Audio.getCurrentTrackLabel()}`, 2000);
+      };
       const muteBtn = this.topHud.querySelector('#btn-mute');
-      if (muteBtn) muteBtn.onclick = () => { AD.Audio.toggleMute(); this.renderTopHud(); };
+      if (muteBtn) muteBtn.onclick = () => { AD.Audio.toggleSfx(); this.renderTopHud(); };
       const homeBtn = this.topHud.querySelector('#btn-home');
       if (homeBtn) homeBtn.onclick = () => { this._clearSelection(); AD.Game.returnToTitle(); };
       const mMenu = this.topHud.querySelector('#btn-mobile-menu');
@@ -886,7 +896,8 @@
             <button class="btn-secondary" id="btn-title-compendium">📚 星渊全图鉴</button>
             <button class="btn-secondary" id="btn-title-guide">玩法说明</button>
             <button class="btn-secondary" id="btn-title-share">📤 分享给朋友</button>
-            <button class="btn-secondary" id="btn-title-mute">${AD.Audio.muted ? '🔇 静音' : '🔊 音效'}</button>
+            <button class="btn-secondary" id="btn-title-bgm">${AD.Audio.bgmMuted ? '🎵 音乐:关' : '🎵 音乐:开'}</button>
+            <button class="btn-secondary" id="btn-title-mute">${AD.Audio.sfxMuted ? '🔇 音效:关' : '🔊 音效:开'}</button>
           </div>
           <div class="stats-strip">
             <span>总出航 <strong>${stats.runs}</strong></span>
@@ -955,7 +966,12 @@
       this.screenRoot.querySelector('#btn-title-compendium').onclick = () => this.openCompendiumModal();
       this.screenRoot.querySelector('#btn-title-guide').onclick = () => this.openGuideModal();
       this.screenRoot.querySelector('#btn-title-share').onclick = () => this.shareGame();
-      this.screenRoot.querySelector('#btn-title-mute').onclick = () => { AD.Audio.toggleMute(); this.renderTitle(); };
+      this.screenRoot.querySelector('#btn-title-bgm').onclick = () => {
+        AD.Audio.toggleBgm();
+        this.renderTitle();
+        this.showToast(AD.Audio.bgmMuted ? '🎵 已关闭背景音乐' : `🎵 正在播放：${AD.Audio.getCurrentTrackLabel()}`, 2200);
+      };
+      this.screenRoot.querySelector('#btn-title-mute').onclick = () => { AD.Audio.toggleSfx(); this.renderTitle(); };
     }
 
     // === 10-LAYER STAR MAP ===
@@ -1857,7 +1873,17 @@
           <button class="btn-secondary" id="mm-lb" style="border-color:rgba(250,204,21,0.5); color:#fde047;">🏆 好友 / 荣耀排行榜</button>
           <button class="btn-secondary" id="mm-comp">📚 星渊全图鉴</button>
           <button class="btn-secondary" id="mm-guide">？ 玩法与机制指南</button>
-          <button class="btn-secondary" id="mm-mute">${AD.Audio.muted ? '🔇 开启游戏音效' : '🔊 关闭游戏音效'}</button>
+          <div class="audio-panel">
+            <div class="audio-track-pill">♪ ${AD.Audio.bgmMuted ? '背景音乐已暂停' : AD.Audio.getCurrentTrackLabel()}</div>
+            <div class="audio-row">
+              <button class="audio-toggle-btn ${AD.Audio.bgmMuted ? 'off' : ''}" id="mm-bgm">${AD.Audio.bgmMuted ? '🎵 音乐:关' : '🎵 音乐:开'}</button>
+              <input class="audio-slider" id="mm-bgm-vol" type="range" min="0" max="100" value="${AD.Audio.bgmMuted ? 0 : Math.round(AD.Audio.bgmVolume * 100)}" />
+            </div>
+            <div class="audio-row">
+              <button class="audio-toggle-btn ${AD.Audio.sfxMuted ? 'off' : ''}" id="mm-mute">${AD.Audio.sfxMuted ? '🔇 音效:关' : '🔊 音效:开'}</button>
+              <input class="audio-slider" id="mm-sfx-vol" type="range" min="0" max="100" value="${AD.Audio.sfxMuted ? 0 : Math.round(AD.Audio.sfxVolume * 100)}" />
+            </div>
+          </div>
           <button class="btn-secondary" id="mm-share">📤 分享游戏给朋友</button>
           <button class="btn-primary" id="mm-home" style="padding:11px 18px;">⌂ 保存并返回主菜单</button>
         </div>
@@ -1867,7 +1893,28 @@
       this.modalRoot.querySelector('#mm-lb').onclick = () => { this.closeModal(); this.openLeaderboardModal(); };
       this.modalRoot.querySelector('#mm-comp').onclick = () => { this.closeModal(); this.openCompendiumModal(); };
       this.modalRoot.querySelector('#mm-guide').onclick = () => { this.closeModal(); this.openGuideModal(); };
-      this.modalRoot.querySelector('#mm-mute').onclick = () => { AD.Audio.toggleMute(); this.renderTopHud(); this.openMobileMenuModal(); };
+      this.modalRoot.querySelector('#mm-bgm').onclick = () => { AD.Audio.toggleBgm(); this.renderTopHud(); this.openMobileMenuModal(); };
+      this.modalRoot.querySelector('#mm-mute').onclick = () => { AD.Audio.toggleSfx(); this.renderTopHud(); this.openMobileMenuModal(); };
+      this.modalRoot.querySelector('#mm-bgm-vol').oninput = (e) => {
+        AD.Audio.setBgmVolume(parseInt(e.target.value, 10) / 100);
+        const btn = this.modalRoot.querySelector('#mm-bgm');
+        const pill = this.modalRoot.querySelector('.audio-track-pill');
+        if (btn) {
+          btn.textContent = AD.Audio.bgmMuted ? '🎵 音乐:关' : '🎵 音乐:开';
+          btn.classList.toggle('off', AD.Audio.bgmMuted);
+        }
+        if (pill) pill.textContent = '♪ ' + (AD.Audio.bgmMuted ? '背景音乐已暂停' : AD.Audio.getCurrentTrackLabel());
+        this.renderTopHud();
+      };
+      this.modalRoot.querySelector('#mm-sfx-vol').oninput = (e) => {
+        AD.Audio.setSfxVolume(parseInt(e.target.value, 10) / 100);
+        const btn = this.modalRoot.querySelector('#mm-mute');
+        if (btn) {
+          btn.textContent = AD.Audio.sfxMuted ? '🔇 音效:关' : '🔊 音效:开';
+          btn.classList.toggle('off', AD.Audio.sfxMuted);
+        }
+        this.renderTopHud();
+      };
       this.modalRoot.querySelector('#mm-share').onclick = () => { this.closeModal(); this.shareGame(); };
       this.modalRoot.querySelector('#mm-home').onclick = () => { this.closeModal(); this._clearSelection(); AD.Game.returnToTitle(); };
     }
