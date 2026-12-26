@@ -523,6 +523,12 @@
     return { uid: _uidSeq++, id, upgraded: !!upgraded };
   }
 
+  function syncUidSeq(cards) {
+    (cards || []).forEach(c => {
+      if (c && typeof c.uid === 'number' && c.uid >= _uidSeq) _uidSeq = c.uid + 1;
+    });
+  }
+
   function getCardDef(instOrId, upgraded) {
     const id = typeof instOrId === 'string' ? instOrId : instOrId.id;
     const isUp = typeof instOrId === 'string' ? !!upgraded : !!instOrId.upgraded;
@@ -932,6 +938,7 @@
     EVENTS,
     MERCHANT_LINES,
     createCard,
+    syncUidSeq,
     getCardDef,
     calcCardDamage,
     rollRewardCards,

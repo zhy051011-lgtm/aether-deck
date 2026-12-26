@@ -105,6 +105,11 @@
     _bindGlobalEvents() {
       window.addEventListener('pointermove', (e) => this._onPointerMove(e));
       window.addEventListener('pointerup', (e) => this._onPointerUp(e));
+      window.addEventListener('pagehide', () => AD.Game.saveRunState());
+      window.addEventListener('beforeunload', () => AD.Game.saveRunState());
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') AD.Game.saveRunState();
+      });
       window.addEventListener('contextmenu', (e) => {
         if (this.selectedHandIdx !== null || this.dragState) {
           e.preventDefault();
@@ -479,7 +484,7 @@
             <span class="rarity-gem ${def.rarity}"></span>
             <span>${typeLabel}${def.target === 'all' ? ' · 全体' : ''}</span>
           </div>
-          <div class="card-desc">${descHtml}</div>
+          <div class="card-desc"><div class="card-desc-text">${descHtml}</div></div>
         </div>
       </div>`;
     }
@@ -550,27 +555,47 @@
         return `<div class="relic-chip" style="color:${r.color}" data-relic="${r.id}">${AD.Art.relicSvg(r.icon)}</div>`;
       }).join('');
 
+      const combatCombo = inCombat ? AD.Game.combat.cardsPlayedThisTurn : 0;
+      const combatRes = inCombat ? AD.Game.combat.resonanceTriggeredThisTurn : false;
+      const mPips = [1, 2, 3, 4].map(n => `<span class="combo-pip ${combatCombo >= n ? 'lit' : ''}"></span>`).join('');
+      const mobileComboHtml = inCombat
+        ? `<div class="mobile-combo-inline ${combatRes ? 'resonated' : ''}"><span>${combatRes ? '✦谐振' : `连击 ${combatCombo}/4`}</span><div class="combo-pips" style="gap:3px">${mPips}</div></div>`
+        : `<span style="font-size:11px; color:#64748b; white-space:nowrap;">💾 自动存档</span>`;
+
       this.topHud.innerHTML = `
-        <div class="hud-group">
-          <div class="hud-ship-badge">
-            <span class="hud-dot" style="color:${run.ship.color}; background:${run.ship.color}"></span>
-            <span>${run.ship.code}</span>
+        <div class="hud-row-main">
+          <div class="hud-group">
+            <div class="hud-ship-badge">
+              <span class="hud-dot" style="color:${run.ship.color}; background:${run.ship.color}"></span>
+              <span>${run.ship.code}</span>
+            </div>
+            <div class="hud-stat">
+              <span>❤ ${curHp}/${run.maxHp}</span>
+              <div class="hud-hp-bar"><div class="hud-hp-fill" style="width:${pct}%"></div></div>
+            </div>
+            <div class="hud-stat hud-credits">✦ ${run.credits}</div>
+            <div class="hud-floor">${Math.max(1, run.floor)}/${run.totalFloors}层</div>
+            <div class="potion-belt hud-desktop-only">${potionsHtml}</div>
           </div>
-          <div class="hud-stat">
-            <span>❤ ${curHp}/${run.maxHp}</span>
-            <div class="hud-hp-bar"><div class="hud-hp-fill" style="width:${pct}%"></div></div>
+
+          <div class="relic-bar hud-desktop-only">${relicsHtml}</div>
+
+          <div class="hud-group">
+            <button class="hud-btn" id="btn-view-deck">🃏 ${run.deck.length}</button>
+            <button class="hud-btn hud-desktop-only" id="btn-compendium">📚 图鉴</button>
+            <button class="hud-btn hud-desktop-only" id="btn-guide">？ 指南</button>
+            <button class="hud-btn hud-desktop-only" id="btn-mute">${AD.Audio.muted ? '🔇' : '🔊'}</button>
+            <button class="hud-btn hud-desktop-only" id="btn-home">⌂</button>
+            <button class="hud-btn hud-mobile-only" id="btn-mobile-menu">☰ 菜单</button>
           </div>
-          <div class="hud-stat hud-credits">✦ ${run.credits}</div>
-          <div class="hud-floor">第 ${Math.max(1, run.floor)} / ${run.totalFloors} 层</div>
-          <div class="potion-belt">${potionsHtml}</div>
         </div>
-        <div class="relic-bar">${relicsHtml}</div>
-        <div class="hud-group">
-          <button class="hud-btn" id="btn-view-deck">🃏 卡组 (${run.deck.length})</button>
-          <button class="hud-btn" id="btn-compendium">📚 图鉴</button>
-          <button class="hud-btn" id="btn-guide">？ 指南</button>
-          <button class="hud-btn" id="btn-mute">${AD.Audio.muted ? '🔇' : '🔊'}</button>
-          <button class="hud-btn" id="btn-home">⌂</button>
+
+        <div class="hud-row-sub">
+          <div style="display:flex; align-items:center; gap:6px; min-width:0; flex:1;">
+            <div class="potion-belt">${potionsHtml}</div>
+            <div class="relic-bar">${relicsHtml}</div>
+          </div>
+          ${mobileComboHtml}
         </div>
       `;
 
@@ -599,21 +624,55 @@
       this.topHud.querySelectorAll('.relic-chip').forEach(el => {
         const r = AD.Data.RELICS[el.dataset.relic];
         el.addEventListener('pointerenter', (e) => {
+          if (e.pointerType === 'touch') return;
           this.showTooltip(`<div class="tooltip-title" style="color:${r.color}">${r.name}</div><div>${r.desc}</div>`, e.clientX, e.clientY);
         });
         el.addEventListener('pointerleave', () => this.hideTooltip());
+        el.onclick = () => {
+          if (window.innerWidth <= 760) this.showToast(`◈ ${r.name}：${r.desc}`, 2800);
+        };
       });
 
       this.topHud.querySelector('#btn-view-deck').onclick = () => this.openPileModal('当前完整卡组', run.deck);
-      this.topHud.querySelector('#btn-compendium').onclick = () => this.openCompendiumModal();
-      this.topHud.querySelector('#btn-guide').onclick = () => this.openGuideModal();
-      this.topHud.querySelector('#btn-mute').onclick = () => { AD.Audio.toggleMute(); this.renderTopHud(); };
-      this.topHud.querySelector('#btn-home').onclick = () => { this._clearSelection(); AD.Game.returnToTitle(); };
+      const compBtn = this.topHud.querySelector('#btn-compendium');
+      if (compBtn) compBtn.onclick = () => this.openCompendiumModal();
+      const guideBtn = this.topHud.querySelector('#btn-guide');
+      if (guideBtn) guideBtn.onclick = () => this.openGuideModal();
+      const muteBtn = this.topHud.querySelector('#btn-mute');
+      if (muteBtn) muteBtn.onclick = () => { AD.Audio.toggleMute(); this.renderTopHud(); };
+      const homeBtn = this.topHud.querySelector('#btn-home');
+      if (homeBtn) homeBtn.onclick = () => { this._clearSelection(); AD.Game.returnToTitle(); };
+      const mMenu = this.topHud.querySelector('#btn-mobile-menu');
+      if (mMenu) mMenu.onclick = () => this.openMobileMenuModal();
     }
 
-    // === TITLE SCREEN ===
+    // === TITLE SCREEN (WITH AUTO-SAVE CONTINUE / NEW GAME) ===
     renderTitle() {
       const stats = AD.Game.stats;
+      const saved = AD.Game.getSavedRunMeta();
+      const screenLabelMap = {
+        combat: '⚔ 战斗中', map: '🗺 星图航线', shop: '◈ 黑市空间港',
+        rest: '🛰 空间站整备', reward: '🎁 战利品回收', event: '✦ 深空奇点'
+      };
+      const resumeHtml = saved ? `
+        <div class="resume-card">
+          <div class="resume-info">
+            <div class="resume-thumb">${AD.Art.ship3DHtml(saved.ship.id, saved.ship.name)}</div>
+            <div>
+              <div style="font-size:11px; font-weight:800; color:#34d399; letter-spacing:1.5px;">💾 检测到自动存档 · ${screenLabelMap[saved.screen] || '航行中'}</div>
+              <div style="font-size:16px; font-weight:900; color:${saved.ship.color}; margin-top:2px;">${saved.ship.name}</div>
+              <div class="resume-meta-row">
+                <span>第 <b>${saved.floor}/${saved.totalFloors}</b> 层</span>
+                <span>❤ <b>${saved.hp}/${saved.maxHp}</b></span>
+                <span style="color:#facc15">✦ <b>${saved.credits}</b></span>
+                <span>🃏 <b>${saved.deckCount}</b> 牌</span>
+              </div>
+            </div>
+          </div>
+          <button class="btn-continue" id="btn-continue-run">▶ 继续上次航行</button>
+        </div>
+      ` : '';
+
       const shipsHtml = AD.Data.SHIPS.map(s => {
         const relic = AD.Data.RELICS[s.relicId];
         const pot = AD.Data.POTIONS[s.starterPotion];
@@ -651,9 +710,10 @@
             <h1 class="title-main">星渊牌阵 · AETHER DECK</h1>
             <p class="title-sub">13 艘 Blender 3D 实模战舰 · 32 张超频卡牌 · 14 件星际遗物 · 8 种战术合剂</p>
           </div>
+          ${resumeHtml}
           <div class="ship-grid">${shipsHtml}</div>
           <div class="title-actions">
-            <button class="btn-primary" id="btn-launch">✦ 启航出击 · LAUNCH RUN</button>
+            <button class="btn-primary" id="btn-launch">${saved ? '✦ 开始新游戏 · NEW RUN' : '✦ 启航出击 · LAUNCH RUN'}</button>
             <button class="btn-secondary" id="btn-title-compendium">📚 星渊全图鉴</button>
             <button class="btn-secondary" id="btn-title-guide">玩法说明</button>
             <button class="btn-secondary" id="btn-title-share">📤 分享给朋友</button>
@@ -668,6 +728,8 @@
         </div>
       `;
 
+      const contBtn = this.screenRoot.querySelector('#btn-continue-run');
+      if (contBtn) contBtn.onclick = () => AD.Game.continueSavedRun();
       this.screenRoot.querySelectorAll('.ship-card').forEach(el => {
         el.onclick = () => {
           this.selectedShipId = el.dataset.ship;
@@ -675,7 +737,13 @@
           this.renderTitle();
         };
       });
-      this.screenRoot.querySelector('#btn-launch').onclick = () => AD.Game.startNewRun(this.selectedShipId);
+      this.screenRoot.querySelector('#btn-launch').onclick = () => {
+        if (saved) {
+          this.openNewGameConfirmModal(saved);
+        } else {
+          AD.Game.startNewRun(this.selectedShipId);
+        }
+      };
       this.screenRoot.querySelector('#btn-title-compendium').onclick = () => this.openCompendiumModal();
       this.screenRoot.querySelector('#btn-title-guide').onclick = () => this.openGuideModal();
       this.screenRoot.querySelector('#btn-title-share').onclick = () => this.shareGame();
@@ -954,17 +1022,30 @@
       const c = AD.Game.combat;
       if (!c) return;
       const hudOffset = this.topHud.classList.contains('hidden') ? 0 : this.topHud.offsetHeight;
+      const dockEl = this.screenRoot.querySelector('.combat-dock');
+      const dockH = dockEl ? dockEl.offsetHeight : (window.innerWidth <= 760 ? 220 : 256);
+      this.stage.setSafeBounds(hudOffset, dockH);
+
+      const msc = this.stage.getShipScale();
       const pHud = this.screenRoot.querySelector('#player-hud');
       if (pHud) {
         const pa = this.stage.getPlayerAnchor();
         pHud.style.left = pa.x + 'px';
         pHud.style.top = (pa.y - hudOffset) + 'px';
+        pHud.style.setProperty('--anchor-bot', Math.round(76 * msc) + 'px');
       }
       this.screenRoot.querySelectorAll('.enemy-hud').forEach(el => {
         const idx = parseInt(el.dataset.enemyIdx, 10);
+        const e = c.enemies[idx];
         const ea = this.stage.getEnemyAnchor(idx, c.enemies.length);
         el.style.left = ea.x + 'px';
         el.style.top = (ea.y - hudOffset) + 'px';
+        if (e) {
+          const offsetTop = Math.round((e.def.boss ? 102 : 66 * (e.def.scale || 1)) * msc);
+          const offsetBot = Math.round((e.def.boss ? 92 : 60 * (e.def.scale || 1)) * msc);
+          el.style.setProperty('--anchor-top', offsetTop + 'px');
+          el.style.setProperty('--anchor-bot', offsetBot + 'px');
+        }
       });
     }
 
@@ -1392,6 +1473,47 @@
     }
 
     // === MODALS (DECK / UPGRADE COMPARE / COMPENDIUM / GUIDE) ===
+    openMobileMenuModal() {
+      this.modalState = { type: 'mobile_menu' };
+      const bodyHtml = `
+        <div style="display:flex; flex-direction:column; gap:10px; width:100%; max-width:320px;">
+          <div style="text-align:center; font-size:12.5px; color:#34d399; padding:6px 10px; border-radius:10px; background:rgba(52,211,153,0.1); border:1px solid rgba(52,211,153,0.3);">
+            💾 你的航行进度已实时自动保存
+          </div>
+          <button class="btn-secondary" id="mm-comp">📚 星渊全图鉴</button>
+          <button class="btn-secondary" id="mm-guide">？ 玩法与机制指南</button>
+          <button class="btn-secondary" id="mm-mute">${AD.Audio.muted ? '🔇 开启游戏音效' : '🔊 关闭游戏音效'}</button>
+          <button class="btn-secondary" id="mm-share">📤 分享游戏给朋友</button>
+          <button class="btn-primary" id="mm-home" style="padding:11px 18px;">⌂ 保存并返回主菜单</button>
+        </div>
+      `;
+      this._showModal('战术菜单', bodyHtml);
+      this.modalRoot.querySelector('#mm-comp').onclick = () => { this.closeModal(); this.openCompendiumModal(); };
+      this.modalRoot.querySelector('#mm-guide').onclick = () => { this.closeModal(); this.openGuideModal(); };
+      this.modalRoot.querySelector('#mm-mute').onclick = () => { AD.Audio.toggleMute(); this.renderTopHud(); this.openMobileMenuModal(); };
+      this.modalRoot.querySelector('#mm-share').onclick = () => { this.closeModal(); this.shareGame(); };
+      this.modalRoot.querySelector('#mm-home').onclick = () => { this.closeModal(); this._clearSelection(); AD.Game.returnToTitle(); };
+    }
+
+    openNewGameConfirmModal(saved) {
+      this.modalState = { type: 'confirm_new' };
+      const bodyHtml = `
+        <div style="display:flex; flex-direction:column; align-items:center; gap:14px; text-align:center; max-width:380px;">
+          <div style="font-size:15px; line-height:1.65; color:#e2e8f0;">
+            当前存在自动存档：<strong style="color:${saved.ship.color}">${saved.ship.name}</strong>（第 <b>${saved.floor}/${saved.totalFloors}</b> 层，❤ ${saved.hp}/${saved.maxHp}）。<br>
+            开始新游戏将覆盖旧存档，确认重新启航吗？
+          </div>
+          <div style="display:flex; gap:12px; flex-wrap:wrap; justify-content:center;">
+            <button class="btn-continue" id="btn-cf-cont" style="padding:10px 20px;">▶ 继续旧存档</button>
+            <button class="btn-primary" id="btn-cf-new" style="padding:10px 20px;">✦ 覆盖并开新局</button>
+          </div>
+        </div>
+      `;
+      this._showModal('确认开始新游戏', bodyHtml);
+      this.modalRoot.querySelector('#btn-cf-cont').onclick = () => { this.closeModal(); AD.Game.continueSavedRun(); };
+      this.modalRoot.querySelector('#btn-cf-new').onclick = () => { this.closeModal(); AD.Game.startNewRun(this.selectedShipId); };
+    }
+
     openPotionConfirmModal(slotIdx, potion, usable) {
       this.modalState = { type: 'potion' };
       const bodyHtml = `

@@ -35,6 +35,7 @@
       this.mode = 'title';
       this.combatRef = null;
       this.aimState = null;
+      this.safeBounds = { top: 64, bottom: 256 };
       this.shipAnims = {
         player: { recoilX: 0, flash: 0, shieldPulse: 0, charge: 0, chargeColor: '#38bdf8' },
         enemies: new Map()
@@ -107,6 +108,13 @@
       if (mode !== 'combat') this.aimState = null;
     }
 
+    setSafeBounds(topPx, bottomPx) {
+      this.safeBounds = {
+        top: Math.max(40, topPx || 64),
+        bottom: Math.max(150, bottomPx || 240)
+      };
+    }
+
     isMobilePortrait() {
       return this.w <= 760 && this.h > this.w;
     }
@@ -116,8 +124,11 @@
     }
 
     getShipScale() {
-      if (this.isMobilePortrait()) return Math.max(0.46, Math.min(0.68, this.w / 620));
-      if (this.isCompactLandscape()) return Math.max(0.46, Math.min(0.72, this.h / 650));
+      if (this.isMobilePortrait()) {
+        const usableH = Math.max(220, this.h - this.safeBounds.top - this.safeBounds.bottom);
+        return Math.max(0.42, Math.min(0.62, Math.min(this.w / 640, usableH / 540)));
+      }
+      if (this.isCompactLandscape()) return Math.max(0.45, Math.min(0.70, this.h / 660));
       if (this.w <= 1040) return 0.82;
       return 1.0;
     }
@@ -125,46 +136,55 @@
     getPlayerAnchor() {
       const sc = this.getShipScale();
       if (this.isMobilePortrait()) {
+        const topSafe = this.safeBounds.top + 48;
+        const botSafe = this.h - this.safeBounds.bottom - Math.round(78 * sc + 38);
+        const arenaH = Math.max(110, botSafe - topSafe);
         return {
-          x: Math.max(76, this.w * 0.24),
-          y: Math.max(300, Math.min(this.h * 0.48, this.h - 325)),
-          r: Math.round(78 * sc)
+          x: Math.max(74, this.w * 0.23),
+          y: Math.min(botSafe, topSafe + arenaH * 0.86),
+          r: Math.round(74 * sc)
         };
       }
       if (this.isCompactLandscape()) {
-        return { x: Math.max(105, this.w * 0.19), y: this.h * 0.43, r: Math.round(78 * sc) };
+        const topSafe = this.safeBounds.top + 30;
+        const botSafe = this.h - this.safeBounds.bottom - 52;
+        return { x: Math.max(105, this.w * 0.19), y: (topSafe + botSafe) * 0.52, r: Math.round(74 * sc) };
       }
       const x = Math.max(155, Math.min(this.w * 0.21, 335));
-      const y = Math.max(215, Math.min(this.h * 0.44, this.h - 315));
+      const y = Math.max(this.safeBounds.top + 110, Math.min(this.h * 0.44, this.h - this.safeBounds.bottom - 95));
       return { x, y, r: Math.round(78 * sc) };
     }
 
     getEnemyAnchor(index, total) {
       const sc = this.getShipScale();
       if (this.isMobilePortrait()) {
-        const topMin = 198;
+        // Guaranteed inside real measured [topSafe, botSafe] between Top HUD and Bottom Action Bar!
+        const topSafe = this.safeBounds.top + Math.round(64 * sc + 36);
+        const botSafe = this.h - this.safeBounds.bottom - Math.round(76 * sc + 42);
+        const arenaH = Math.max(90, botSafe - topSafe);
+
         if (total <= 1) {
-          return { x: this.w * 0.72, y: Math.max(topMin + 14, this.h * 0.28), r: Math.round(92 * sc) };
+          return { x: this.w * 0.72, y: topSafe + arenaH * 0.26, r: Math.round(88 * sc) };
         }
         if (total === 2) {
           const pts = [
-            { x: this.w * 0.44, y: Math.max(topMin, this.h * 0.23) },
-            { x: this.w * 0.77, y: Math.max(topMin + 86, this.h * 0.35) }
+            { x: this.w * 0.36, y: topSafe + arenaH * 0.10 },
+            { x: this.w * 0.77, y: topSafe + arenaH * 0.44 }
           ];
           const p = pts[index] || pts[1];
-          return { x: p.x, y: p.y, r: Math.round(72 * sc) };
+          return { x: p.x, y: p.y, r: Math.round(68 * sc) };
         }
         const pts3 = [
-          { x: this.w * 0.28, y: Math.max(topMin, this.h * 0.22) },
-          { x: this.w * 0.74, y: Math.max(topMin, this.h * 0.22) },
-          { x: this.w * 0.74, y: Math.max(topMin + 114, this.h * 0.39) }
+          { x: this.w * 0.27, y: topSafe + arenaH * 0.08 },
+          { x: this.w * 0.75, y: topSafe + arenaH * 0.08 },
+          { x: this.w * 0.76, y: topSafe + arenaH * 0.56 }
         ];
         const p3 = pts3[index] || pts3[2];
-        return { x: p3.x, y: p3.y, r: Math.round(62 * sc) };
+        return { x: p3.x, y: p3.y, r: Math.round(60 * sc) };
       }
       const baseY = this.isCompactLandscape()
-        ? this.h * 0.42
-        : Math.max(210, Math.min(this.h * 0.43, this.h - 320));
+        ? (this.safeBounds.top + (this.h - this.safeBounds.bottom)) * 0.48
+        : Math.max(this.safeBounds.top + 115, Math.min(this.h * 0.43, this.h - this.safeBounds.bottom - 100));
       if (total <= 1) {
         return { x: Math.min(this.w - 130, Math.max(this.w * 0.75, this.w - 355)), y: baseY, r: Math.round(92 * sc) };
       }

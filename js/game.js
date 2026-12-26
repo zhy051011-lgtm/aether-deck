@@ -2,6 +2,7 @@
   'use strict';
 
   const STATS_KEY = 'aether_deck_stats_v1';
+  const SAVE_KEY = 'aether_deck_save_v1';
   const MAX_POTIONS = 3;
 
   function shuffle(arr) {
@@ -49,7 +50,242 @@
       try { localStorage.setItem(STATS_KEY, JSON.stringify(this.stats)); } catch (e) {}
     }
 
+    hasSavedRun() {
+      return !!this.getSavedRunMeta();
+    }
+
+    getSavedRunMeta() {
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (!raw) return null;
+        const data = JSON.parse(raw);
+        if (!data || !data.run || !data.run.shipId) return null;
+        const ship = AD.Data.SHIPS.find(s => s.id === data.run.shipId) || AD.Data.SHIPS[0];
+        return {
+          ship,
+          hp: data.run.hp,
+          maxHp: data.run.maxHp,
+          credits: data.run.credits,
+          floor: Math.max(1, data.run.floor || 1),
+          totalFloors: data.run.totalFloors || 10,
+          deckCount: (data.run.deck || []).length,
+          relicCount: (data.run.relics || []).length,
+          screen: data.screen || 'map',
+          savedAt: data.savedAt || Date.now()
+        };
+      } catch (e) {
+        return null;
+      }
+    }
+
+    clearSavedRun() {
+      try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+    }
+
+    saveRunState() {
+      if (!this.run || this.screen === 'title' || this.screen === 'victory' || this.screen === 'defeat') return;
+      try {
+        const r = this.run;
+        const payload = {
+          version: 1,
+          savedAt: Date.now(),
+          screen: this.screen,
+          run: {
+            shipId: r.ship.id,
+            hp: (this.screen === 'combat' && this.combat) ? this.combat.player.hp : r.hp,
+            maxHp: r.maxHp,
+            credits: r.credits,
+            relics: r.relics.slice(),
+            potions: r.potions.slice(),
+            deck: r.deck.map(c => ({ uid: c.uid, id: c.id, upgraded: !!c.upgraded })),
+            mapNodes: r.map.nodes.map(n => ({ id: n.id, layer: n.layer, col: n.col, type: n.type, x: n.x, y: n.y, next: n.next.slice(), visited: !!n.visited })),
+            currentNodeId: r.currentNodeId,
+            floor: r.floor,
+            totalFloors: r.totalFloors,
+            seenEvents: r.seenEvents.slice(),
+            kills: r.kills,
+            turns: r.turns,
+            maxCombo: r.maxCombo,
+            cardsPlayedTotal: r.cardsPlayedTotal
+          }
+        };
+
+        if (this.screen === 'combat' && this.combat && !this.combat.ended) {
+          const c = this.combat;
+          payload.combat = {
+            nodeId: c.node.id,
+            enemies: c.enemies.map(e => ({
+              uid: e.uid, id: e.id, hp: e.hp, maxHp: e.maxHp, block: e.block,
+              status: Object.assign({}, e.status),
+              intent: e.intent ? Object.assign({}, e.intent) : null
+            })),
+            player: {
+              hp: c.player.hp, maxHp: c.player.maxHp, block: c.player.block,
+              energy: c.player.energy, maxEnergy: c.player.maxEnergy,
+              status: Object.assign({}, c.player.status)
+            },
+            drawPile: c.drawPile.map(x => ({ uid: x.uid, id: x.id, upgraded: !!x.upgraded })),
+            hand: c.hand.map(x => ({ uid: x.uid, id: x.id, upgraded: !!x.upgraded })),
+            discardPile: c.discardPile.map(x => ({ uid: x.uid, id: x.id, upgraded: !!x.upgraded })),
+            exhaustPile: c.exhaustPile.map(x => ({ uid: x.uid, id: x.id, upgraded: !!x.upgraded })),
+            turn: c.turn,
+            cardsPlayedThisTurn: c.cardsPlayedThisTurn,
+            resonanceTriggeredThisTurn: c.resonanceTriggeredThisTurn,
+            quantumCapUsedThisTurn: c.quantumCapUsedThisTurn,
+            firstAttackThisCombat: c.firstAttackThisCombat,
+            emergencyUsed: c.emergencyUsed,
+            log: (c.log || []).slice(0, 12)
+          };
+        } else if (this.screen === 'reward' && this.reward) {
+          const rw = this.reward;
+          payload.reward = {
+            isElite: rw.isElite,
+            credits: rw.credits,
+            relicId: rw.relic ? rw.relic.id : null,
+            potionId: rw.potion ? rw.potion.id : null,
+            potionTaken: rw.potionTaken,
+            healMsg: rw.healMsg,
+            cards: rw.cards.map(x => ({ uid: x.uid, id: x.id, upgraded: !!x.upgraded })),
+            cardTaken: rw.cardTaken
+          };
+        } else if (this.screen === 'shop' && this.shop) {
+          const sh = this.shop;
+          payload.shop = {
+            cards: sh.cards.map(i => ({ card: { uid: i.card.uid, id: i.card.id, upgraded: !!i.card.upgraded }, origPrice: i.origPrice, price: i.price, discount: i.discount, sold: i.sold })),
+            relics: sh.relics.map(i => ({ relicId: i.relic.id, price: i.price, sold: i.sold })),
+            potions: sh.potions.map(i => ({ potionId: i.potion.id, price: i.price, sold: i.sold })),
+            purgePrice: sh.purgePrice,
+            purged: sh.purged,
+            quote: sh.quote
+          };
+        } else if (this.screen === 'event' && this.currentEvent) {
+          payload.event = {
+            eventId: this.currentEvent.def.id,
+            resolvedText: this.currentEvent.resolvedText
+          };
+        }
+
+        localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+      } catch (e) {}
+    }
+
+    continueSavedRun() {
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (!raw) return false;
+        const data = JSON.parse(raw);
+        if (!data || !data.run) return false;
+        const r = data.run;
+        const ship = AD.Data.SHIPS.find(s => s.id === r.shipId) || AD.Data.SHIPS[0];
+
+        // Rebuild map byLayer cleanly
+        const nodes = r.mapNodes || [];
+        const maxLayer = nodes.reduce((m, n) => Math.max(m, n.layer), 0);
+        const byLayer = Array.from({ length: maxLayer + 1 }, () => []);
+        nodes.forEach(n => byLayer[n.layer].push(n));
+
+        this.run = {
+          ship,
+          hp: r.hp,
+          maxHp: r.maxHp,
+          credits: r.credits,
+          relics: r.relics || [ship.relicId],
+          potions: r.potions || [null, null, null],
+          deck: r.deck || [],
+          map: { nodes, byLayer },
+          currentNodeId: r.currentNodeId,
+          floor: r.floor || 0,
+          totalFloors: r.totalFloors || 10,
+          seenEvents: r.seenEvents || [],
+          kills: r.kills || 0,
+          turns: r.turns || 0,
+          maxCombo: r.maxCombo || 0,
+          cardsPlayedTotal: r.cardsPlayedTotal || 0
+        };
+
+        if (AD.Data.syncUidSeq) {
+          AD.Data.syncUidSeq(this.run.deck);
+        }
+        this.combat = null;
+        this.reward = null;
+        this.shop = null;
+        this.currentEvent = null;
+
+        if (data.screen === 'combat' && data.combat) {
+          const cs = data.combat;
+          const node = nodes.find(n => n.id === cs.nodeId) || nodes[0];
+          this.combat = {
+            node,
+            ship,
+            enemies: cs.enemies.map(e => ({
+              uid: e.uid, id: e.id, def: AD.Data.ENEMIES[e.id],
+              hp: e.hp, maxHp: e.maxHp, block: e.block,
+              status: e.status || {}, intent: e.intent || null
+            })),
+            player: cs.player,
+            drawPile: cs.drawPile || [],
+            hand: cs.hand || [],
+            discardPile: cs.discardPile || [],
+            exhaustPile: cs.exhaustPile || [],
+            turn: cs.turn || 1,
+            cardsPlayedThisTurn: cs.cardsPlayedThisTurn || 0,
+            resonanceTriggeredThisTurn: !!cs.resonanceTriggeredThisTurn,
+            quantumCapUsedThisTurn: !!cs.quantumCapUsedThisTurn,
+            firstAttackThisCombat: !!cs.firstAttackThisCombat,
+            emergencyUsed: !!cs.emergencyUsed,
+            busy: false,
+            ended: false,
+            hasRelic: (id) => this.hasRelic(id),
+            log: cs.log || []
+          };
+          if (AD.Data.syncUidSeq) {
+            AD.Data.syncUidSeq([...this.combat.drawPile, ...this.combat.hand, ...this.combat.discardPile, ...this.combat.exhaustPile]);
+          }
+          this.screen = 'combat';
+        } else if (data.screen === 'reward' && data.reward) {
+          const rw = data.reward;
+          this.reward = {
+            isElite: rw.isElite,
+            credits: rw.credits,
+            relic: rw.relicId ? AD.Data.RELICS[rw.relicId] : null,
+            potion: rw.potionId ? AD.Data.POTIONS[rw.potionId] : null,
+            potionTaken: rw.potionTaken,
+            healMsg: rw.healMsg || '',
+            cards: rw.cards || [],
+            cardTaken: rw.cardTaken
+          };
+          this.screen = 'reward';
+        } else if (data.screen === 'shop' && data.shop) {
+          const sh = data.shop;
+          this.shop = {
+            cards: sh.cards || [],
+            relics: (sh.relics || []).map(i => ({ relic: AD.Data.RELICS[i.relicId], price: i.price, sold: i.sold })),
+            potions: (sh.potions || []).map(i => ({ potion: AD.Data.POTIONS[i.potionId], price: i.price, sold: i.sold })),
+            purgePrice: sh.purgePrice || 55,
+            purged: !!sh.purged,
+            quote: sh.quote || ''
+          };
+          this.screen = 'shop';
+        } else if (data.screen === 'event' && data.event) {
+          const evDef = AD.Data.EVENTS.find(e => e.id === data.event.eventId) || AD.Data.EVENTS[0];
+          this.currentEvent = { def: evDef, resolvedText: data.event.resolvedText || null };
+          this.screen = 'event';
+        } else if (data.screen === 'rest') {
+          this.screen = 'rest';
+        } else {
+          this.screen = 'map';
+        }
+
+        AD.Audio.play('buff');
+        this.notify();
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
     notify() {
+      this.saveRunState();
       if (this.stage) {
         this.stage.setMode(this.screen === 'combat' ? 'combat' : this.screen, this.combat);
       }
@@ -1136,6 +1372,7 @@
       if (c.node.type === 'boss') {
         this.stats.wins++;
         this._saveStats();
+        this.clearSavedRun();
         this.screen = 'victory';
         this.notify();
         return;
@@ -1174,6 +1411,7 @@
       const c = this.combat;
       if (c) { c.ended = true; c.busy = false; }
       this.run.hp = 0;
+      this.clearSavedRun();
       AD.Audio.play('defeat');
       this.screen = 'defeat';
       this.notify();
@@ -1396,6 +1634,7 @@
     }
 
     returnToTitle() {
+      this.saveRunState();
       this.screen = 'title';
       this.combat = null;
       this.notify();

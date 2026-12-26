@@ -1092,9 +1092,13 @@ html, body {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  margin-top: 6px;
+  margin-top: 5px;
   justify-content: center;
-  min-height: 18px;
+}
+
+.status-row:empty {
+  display: none;
+  margin: 0;
 }
 
 .status-badge {
@@ -1402,6 +1406,7 @@ html, body {
 
 .card-art-frame {
   height: 80px;
+  flex-shrink: 0;
   border-radius: 9px;
   background: #040712;
   border: 1.5px solid rgba(255, 255, 255, 0.14);
@@ -1444,17 +1449,24 @@ html, body {
 
 .card-desc {
   flex: 1;
+  min-height: 0;
   font-size: 11.5px;
   line-height: 1.44;
   color: #e2e8f0;
   text-align: center;
-  padding: 4px 5px;
+  padding: 4px 6px;
   border-radius: 8px;
   background: rgba(4, 8, 20, 0.55);
   border: 1px solid rgba(255,255,255,0.06);
   display: flex;
-  flex-direction: column;
+  align-items: center;
   justify-content: center;
+}
+
+.card-desc-text {
+  width: 100%;
+  word-break: keep-all;
+  overflow-wrap: break-word;
 }
 
 .kw-inline {
@@ -2006,72 +2018,196 @@ html, body {
   .combat-log { display: none; }
 }
 
+/* === CONTINUE RUN CARD & MOBILE HUD COMPACT STRIPS === */
+.resume-card {
+  width: min(760px, 94vw);
+  padding: 14px 20px;
+  border-radius: 16px;
+  background: linear-gradient(110deg, rgba(6, 40, 52, 0.92), rgba(13, 25, 56, 0.94));
+  border: 1.5px solid #34d399;
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.65), 0 0 24px rgba(52, 211, 153, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.resume-info {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.resume-thumb {
+  width: 78px;
+  height: 52px;
+  border-radius: 10px;
+  background: rgba(4, 8, 20, 0.8);
+  border: 1px solid rgba(52, 211, 153, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  flex-shrink: 0;
+}
+
+.resume-thumb img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.resume-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: #cbd5e1;
+}
+
+.btn-continue {
+  padding: 12px 26px;
+  border-radius: 12px;
+  border: 1.5px solid #6ee7b7;
+  background: linear-gradient(135deg, #059669, #0284c7);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  cursor: pointer;
+  box-shadow: 0 0 24px rgba(52, 211, 153, 0.45);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.btn-continue:hover {
+  transform: translateY(-2px) scale(1.03);
+  box-shadow: 0 0 34px rgba(52, 211, 153, 0.72);
+}
+
+.hud-mobile-only { display: none; }
+.hud-row-main {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.hud-row-sub {
+  display: none;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mobile-combo-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(250, 204, 21, 0.42);
+  font-size: 11px;
+  font-weight: 900;
+  color: #fde047;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.mobile-combo-inline.resonated {
+  border-color: #fde047;
+  background: rgba(54, 38, 8, 0.92);
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.5);
+}
+
+.mobile-combo-inline .combo-pip { width: 7px; height: 7px; }
+
 /* === MOBILE PORTRAIT PHONE LAYOUT (<= 760px) === */
 @media (max-width: 760px) {
   .top-hud {
     height: auto;
-    min-height: 54px;
-    padding: calc(6px + env(safe-area-inset-top)) 10px 6px;
-    flex-wrap: wrap;
+    min-height: 0;
+    padding: calc(5px + env(safe-area-inset-top)) 10px 6px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 5px;
+  }
+  .hud-desktop-only { display: none !important; }
+  .hud-mobile-only { display: inline-flex !important; }
+  .hud-row-main {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: space-between;
     gap: 6px;
   }
-  .hud-group { gap: 7px; flex-wrap: wrap; }
+  .hud-row-sub { display: flex; }
+  .hud-group { gap: 6px; flex-wrap: nowrap; }
   .hud-ship-badge { display: none; }
-  .hud-hp-bar { width: 58px; height: 8px; }
+  .hud-hp-bar { width: 46px; height: 7px; }
   .hud-stat { font-size: 12px; gap: 4px; }
-  .hud-floor { font-size: 11px; padding: 3px 7px; }
-  .potion-belt { padding: 3px 6px; gap: 4px; }
-  .potion-slot { width: 28px; height: 28px; border-radius: 7px; }
-  .potion-svg { width: 20px; height: 20px; }
-  .relic-bar { max-width: 55vw; gap: 4px; }
-  .relic-chip { width: 28px; height: 28px; border-radius: 7px; }
-  .relic-svg { width: 18px; height: 18px; }
+  .hud-floor { font-size: 11px; padding: 2px 7px; }
+  .potion-belt { padding: 2px 5px; gap: 4px; }
+  .potion-slot { width: 26px; height: 26px; border-radius: 7px; }
+  .potion-svg { width: 19px; height: 19px; }
+  .relic-bar { max-width: 44vw; gap: 4px; padding: 0; }
+  .relic-chip { width: 26px; height: 26px; border-radius: 7px; }
+  .relic-svg { width: 16px; height: 16px; }
   .hud-btn { padding: 4px 8px; font-size: 11.5px; }
 
-  .title-screen { justify-content: flex-start; padding: calc(16px + env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom)); gap: 14px; }
-  .title-main { font-size: 30px; letter-spacing: 2px; }
-  .title-sub { font-size: 12.5px; }
-  .ship-preview-box { height: 142px; }
-  .ship-3d-img { max-height: 124px; }
-  .stats-strip { flex-wrap: wrap; justify-content: center; gap: 10px 16px; border-radius: 16px; font-size: 12px; }
+  .title-screen { justify-content: flex-start; padding: calc(14px + env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom)); gap: 13px; }
+  .title-main { font-size: 28px; letter-spacing: 2px; }
+  .title-sub { font-size: 12px; }
+  .resume-card { padding: 12px 14px; gap: 10px; justify-content: center; text-align: left; }
+  .resume-card .btn-continue { width: 100%; padding: 11px 16px; }
+  .ship-preview-box { height: 136px; }
+  .ship-3d-img { max-height: 118px; }
+  .stats-strip { flex-wrap: wrap; justify-content: center; gap: 8px 14px; border-radius: 16px; font-size: 11.5px; }
 
   .combat-layer { touch-action: none; }
-  .combo-bar { top: 6px; padding: 4px 12px; gap: 7px; }
-  .combo-label { font-size: 11px; }
-  .combo-pip { width: 9px; height: 9px; }
+  /* Hide floating battlefield combo bar on mobile — it's cleanly embedded in Top HUD Row 2! */
+  .combo-bar { display: none; }
 
   .cast-banner {
-    top: 124px;
-    min-width: 240px;
+    top: 84px;
+    min-width: 220px;
     max-width: 90vw;
-    padding: 7px 14px;
+    padding: 6px 14px;
   }
-  .cast-banner-title { font-size: 15.5px; }
-  .cast-banner-sub { font-size: 11.5px; }
+  .cast-banner-actor { font-size: 9px; }
+  .cast-banner-title { font-size: 14.5px; }
+  .cast-banner-sub { font-size: 11px; }
 
-  .enemy-hitbox { width: 116px; height: 104px; }
-  .intent-pill { padding: 3px 9px; font-size: 11.5px; }
-  .lethal-badge { font-size: 11px; padding: 2px 9px; }
-  .entity-plate { width: 126px; padding: 4px 7px; border-radius: 9px; }
+  .enemy-hitbox { width: 106px; height: 96px; }
+  .intent-pill { padding: 2px 8px; font-size: 11px; }
+  .lethal-badge { font-size: 10.5px; padding: 2px 8px; }
+  .entity-plate { width: 118px; padding: 4px 6px; border-radius: 8px; }
   .entity-name-row { font-size: 10.5px; margin-bottom: 3px; }
+  .shield-tag { font-size: 10px; padding: 0 5px; }
   .hp-track { height: 13px; }
   .hp-text { font-size: 10px; }
-  .status-badge { font-size: 10px; padding: 1px 4px; }
+  .status-badge { font-size: 9.5px; padding: 1px 4px; }
 
   .combat-dock {
     height: auto;
     flex-direction: column;
     align-items: stretch;
-    padding: 0 0 calc(8px + env(safe-area-inset-bottom));
-    background: linear-gradient(180deg, rgba(4, 7, 18, 0) 0%, rgba(4, 7, 18, 0.88) 28%, rgba(4, 7, 18, 0.96) 100%);
+    padding: 0 0 calc(6px + env(safe-area-inset-bottom));
+    background: linear-gradient(180deg, rgba(4, 7, 18, 0) 0%, rgba(4, 7, 18, 0.90) 24%, rgba(4, 7, 18, 0.97) 100%);
   }
   .dock-side { display: none; }
-  .mobile-action-bar { display: flex; }
+  .mobile-action-bar { display: flex; padding: 3px 10px 4px; }
+  .mobile-energy-pill { padding: 4px 10px; font-size: 13.5px; }
+  .mobile-mini-btn { padding: 5px 8px; font-size: 11.5px; }
+  .mobile-end-btn { padding: 6px 13px; font-size: 12.5px; }
 
   .hand-zone {
     width: 100%;
-    height: 194px;
-    padding: 16px 14px 4px;
+    height: 176px;
+    padding: 12px 12px 2px;
     justify-content: safe center;
     align-items: flex-end;
     overflow-x: auto;
@@ -2079,39 +2215,35 @@ html, body {
     pointer-events: auto;
     -webkit-overflow-scrolling: touch;
     touch-action: pan-x;
-    gap: 8px;
+    gap: 7px;
   }
 
   .game-card.hand-card {
     margin: 0;
-    width: 118px;
-    height: 172px;
+    width: 116px;
+    height: 162px;
     transform: none !important;
     touch-action: pan-x;
   }
-  .game-card.hand-card:hover {
-    transform: translateY(-6px) !important;
-  }
-  .game-card.hand-card.selected-card {
-    transform: translateY(-16px) scale(1.06) !important;
-  }
+  .game-card.hand-card:hover { transform: translateY(-4px) !important; }
+  .game-card.hand-card.selected-card { transform: translateY(-13px) scale(1.05) !important; }
   .game-card.hand-card::after { display: none; }
 
-  .game-card { width: 136px; height: 198px; }
-  .card-cost { width: 28px; height: 28px; font-size: 14px; top: -8px; left: -8px; }
+  .game-card { width: 132px; height: 192px; }
+  .card-cost { width: 26px; height: 26px; font-size: 13.5px; top: -7px; left: -7px; }
   .card-hotkey { display: none; }
-  .card-ribbon { padding: 5px 8px 4px 16px; margin: -7px -9px 4px; }
-  .card-title { font-size: 12px; }
-  .card-art-frame { height: 54px; }
+  .card-ribbon { padding: 4px 6px 4px 16px; margin: -7px -9px 4px; }
+  .card-title { font-size: 11.5px; }
+  .card-art-frame { height: 50px; }
   .card-type-pill { font-size: 9px; padding: 1px 7px; margin: -8px 0 3px; }
-  .card-desc { font-size: 10.5px; line-height: 1.32; padding: 3px 4px; }
+  .card-desc { font-size: 10px; line-height: 1.32; padding: 3px 4px; }
 
   .aim-hint-banner {
-    bottom: 244px;
+    bottom: 222px;
     max-width: 92vw;
     text-align: center;
-    font-size: 12px;
-    padding: 5px 12px;
+    font-size: 11.5px;
+    padding: 4px 12px;
   }
 
   .glass-panel { padding: 16px 14px; gap: 12px; border-radius: 16px; }
