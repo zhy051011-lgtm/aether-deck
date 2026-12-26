@@ -13,6 +13,9 @@
   --text-main: #f1f5f9;
   --text-muted: #94a3b8;
   --font-sans: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --ui-scale: 1;
+  --ui-w-scale: 1;
+  --ui-h-scale: 1;
 }
 
 * {
@@ -2065,7 +2068,6 @@ html, body {
 
 @media (max-width: 960px) {
   .boss-relic-grid { grid-template-columns: 1fr; }
-  .ship-grid { grid-template-columns: 1fr; max-width: 390px; }
   .map-screen { flex-direction: column; padding: 10px 12px; gap: 10px; }
   .map-sidebar { width: 100%; max-height: 220px; padding: 14px; }
   .map-board-wrap { width: 100%; flex: 1; min-height: 54vh; }
@@ -2215,6 +2217,7 @@ html, body {
   .hud-btn { padding: 4px 8px; font-size: 11.5px; }
 
   .title-screen { justify-content: flex-start; padding: calc(14px + env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom)); gap: 13px; }
+  .ship-grid { grid-template-columns: 1fr; max-width: 400px; }
   .title-main { font-size: 28px; letter-spacing: 2px; }
   .title-sub { font-size: 12px; }
   .resume-card { padding: 12px 14px; gap: 10px; justify-content: center; text-align: left; }
@@ -3214,4 +3217,346 @@ html, body {
   accent-color: #38bdf8;
   cursor: pointer;
   height: 6px;
+}
+
+/* =====================================================================
+   DESKTOP / TABLET FLUID VIEWPORT PROPORTIONAL SCALING (v10)
+   Keeps all 5 warships aligned in one clean symmetric row and scales
+   HUD, cards, plates, and panels smoothly when the window is resized!
+   ===================================================================== */
+@media (min-width: 761px) {
+  /* Title Screen: proportional scaling + symmetric 5-column flagship row */
+  .title-screen {
+    justify-content: safe center;
+    padding: calc(14px * var(--ui-scale)) calc(18px * var(--ui-scale));
+    gap: calc(12px * var(--ui-scale));
+  }
+  .title-kicker {
+    font-size: clamp(9.5px, calc(12px * var(--ui-scale)), 12.5px);
+    letter-spacing: calc(4.2px * var(--ui-scale));
+    margin-bottom: calc(3px * var(--ui-scale));
+  }
+  .title-main {
+    font-size: clamp(26px, calc(48px * var(--ui-scale)), 54px);
+    letter-spacing: calc(3.2px * var(--ui-scale));
+  }
+  .title-sub {
+    margin-top: calc(5px * var(--ui-scale));
+    font-size: clamp(11px, calc(14px * var(--ui-scale)), 14.5px);
+  }
+
+  .commander-bar,
+  .resume-card,
+  .diff-selector {
+    width: min(1340px, 100%);
+  }
+  .commander-bar {
+    padding: calc(9px * var(--ui-scale)) calc(15px * var(--ui-scale));
+    border-radius: calc(14px * var(--ui-scale));
+    gap: calc(10px * var(--ui-scale));
+  }
+  .commander-bar .crest-svg {
+    width: calc(44px * var(--ui-scale));
+    height: calc(44px * var(--ui-scale));
+  }
+  .commander-name { font-size: clamp(12.5px, calc(15.5px * var(--ui-scale)), 16.5px); }
+  .commander-code-chip,
+  .rank-pill,
+  .guest-pill {
+    font-size: clamp(9.5px, calc(11px * var(--ui-scale)), 11.5px);
+    padding: calc(2px * var(--ui-scale)) calc(7px * var(--ui-scale));
+  }
+  .commander-sub-line {
+    font-size: clamp(10px, calc(12px * var(--ui-scale)), 12.5px);
+    gap: calc(8px * var(--ui-scale));
+  }
+  .commander-bar-actions .btn-secondary,
+  .commander-bar-actions .btn-continue {
+    padding: calc(7px * var(--ui-scale)) calc(13px * var(--ui-scale)) !important;
+    font-size: clamp(10.5px, calc(12.5px * var(--ui-scale)), 13px) !important;
+  }
+
+  .resume-card {
+    padding: calc(10px * var(--ui-scale)) calc(16px * var(--ui-scale));
+    border-radius: calc(14px * var(--ui-scale));
+    gap: calc(12px * var(--ui-scale));
+  }
+  .resume-thumb {
+    width: calc(70px * var(--ui-scale));
+    height: calc(46px * var(--ui-scale));
+  }
+  .resume-meta-row { font-size: clamp(10.5px, calc(12px * var(--ui-scale)), 12.5px); }
+  .btn-continue {
+    padding: calc(10px * var(--ui-scale)) calc(22px * var(--ui-scale));
+    font-size: clamp(12px, calc(14.5px * var(--ui-scale)), 15px);
+  }
+
+  /* 5 Warships ALWAYS sit symmetrically in one clean row on desktop */
+  .ship-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    max-width: 1340px;
+    width: 100%;
+    gap: calc(12px * var(--ui-scale));
+  }
+  .ship-card {
+    padding: calc(11px * var(--ui-scale)) calc(11px * var(--ui-scale)) calc(12px * var(--ui-scale));
+    border-radius: calc(16px * var(--ui-scale));
+    gap: calc(7px * var(--ui-scale));
+  }
+  .ship-preview-box {
+    height: calc(134px * var(--ui-scale));
+    border-radius: calc(11px * var(--ui-scale));
+  }
+  .ship-hud-tag {
+    top: calc(6px * var(--ui-scale));
+    left: calc(8px * var(--ui-scale));
+    font-size: clamp(8px, calc(9.5px * var(--ui-scale)), 10px);
+    letter-spacing: calc(1.2px * var(--ui-scale));
+  }
+  .ship-3d-img {
+    max-height: calc(118px * var(--ui-scale));
+  }
+  .ship-header {
+    gap: calc(4px * var(--ui-scale));
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .ship-name {
+    font-size: clamp(11.5px, calc(15.5px * var(--ui-scale)), 16.5px);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ship-role {
+    font-size: clamp(9px, calc(10.5px * var(--ui-scale)), 11px);
+    padding: calc(2px * var(--ui-scale)) calc(6px * var(--ui-scale));
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .ship-stat-pills {
+    gap: calc(4px * var(--ui-scale));
+    margin-top: 0;
+  }
+  .ship-stat-pill {
+    font-size: clamp(9px, calc(10.5px * var(--ui-scale)), 11px);
+    padding: calc(1.5px * var(--ui-scale)) calc(5.5px * var(--ui-scale));
+  }
+  .ship-desc {
+    font-size: clamp(9.5px, calc(11.8px * var(--ui-scale)), 12.5px);
+    line-height: 1.4;
+    margin: 0;
+  }
+  .ship-skill-box {
+    padding: calc(6px * var(--ui-scale)) calc(7.5px * var(--ui-scale));
+    border-radius: calc(9px * var(--ui-scale));
+    font-size: clamp(9px, calc(10.8px * var(--ui-scale)), 11.5px);
+    line-height: 1.38;
+  }
+  .ship-skill-head {
+    font-size: clamp(9.5px, calc(11.2px * var(--ui-scale)), 12px);
+    gap: calc(4px * var(--ui-scale));
+    flex-wrap: wrap;
+  }
+  .ship-meta {
+    margin-top: auto;
+    padding-top: calc(6px * var(--ui-scale));
+    font-size: clamp(9px, calc(11px * var(--ui-scale)), 11.5px);
+    gap: calc(4px * var(--ui-scale));
+    flex-wrap: wrap;
+  }
+  .ship-deck-preview-btn {
+    padding: calc(5px * var(--ui-scale)) calc(6px * var(--ui-scale));
+    border-radius: calc(7px * var(--ui-scale));
+    font-size: clamp(9px, calc(10.5px * var(--ui-scale)), 11px);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .diff-selector { gap: calc(5px * var(--ui-scale)); }
+  .diff-pill {
+    padding: calc(6px * var(--ui-scale)) calc(13px * var(--ui-scale));
+    border-radius: calc(10px * var(--ui-scale));
+    font-size: clamp(10.5px, calc(12.2px * var(--ui-scale)), 13px);
+  }
+  .diff-desc-line { font-size: clamp(10px, calc(11.8px * var(--ui-scale)), 12.5px); }
+
+  .title-actions { gap: calc(10px * var(--ui-scale)); }
+  .btn-primary {
+    padding: calc(11px * var(--ui-scale)) calc(26px * var(--ui-scale));
+    border-radius: calc(12px * var(--ui-scale));
+    font-size: clamp(12.5px, calc(15px * var(--ui-scale)), 16px);
+  }
+  .btn-secondary {
+    padding: calc(9px * var(--ui-scale)) calc(15px * var(--ui-scale));
+    border-radius: calc(10px * var(--ui-scale));
+    font-size: clamp(11px, calc(13px * var(--ui-scale)), 13.5px);
+  }
+  .stats-strip {
+    padding: calc(6px * var(--ui-scale)) calc(18px * var(--ui-scale));
+    gap: calc(16px * var(--ui-scale));
+    font-size: clamp(10.5px, calc(12.5px * var(--ui-scale)), 13px);
+  }
+
+  /* Top HUD proportional scaling */
+  .top-hud {
+    height: clamp(44px, calc(58px * var(--ui-scale)), 62px);
+    padding: 0 calc(16px * var(--ui-scale));
+    gap: calc(8px * var(--ui-scale));
+  }
+  .hud-row-main { gap: calc(8px * var(--ui-scale)); }
+  .hud-group { gap: calc(8px * var(--ui-scale)); min-width: 0; }
+  .hud-ship-badge {
+    padding: calc(4px * var(--ui-scale)) calc(10px * var(--ui-scale));
+    font-size: clamp(10.5px, calc(12.5px * var(--ui-scale)), 13px);
+  }
+  .hud-stat {
+    font-size: clamp(11px, calc(13px * var(--ui-scale)), 14px);
+    gap: calc(5px * var(--ui-scale));
+  }
+  .hud-hp-bar {
+    width: calc(74px * var(--ui-scale));
+    height: clamp(7px, calc(9px * var(--ui-scale)), 10px);
+  }
+  .hud-floor {
+    padding: calc(3px * var(--ui-scale)) calc(9px * var(--ui-scale));
+    font-size: clamp(10px, calc(12px * var(--ui-scale)), 12.5px);
+  }
+  .hud-btn {
+    padding: calc(5px * var(--ui-scale)) calc(10px * var(--ui-scale));
+    font-size: clamp(10.5px, calc(12.5px * var(--ui-scale)), 13px);
+    border-radius: calc(8px * var(--ui-scale));
+    white-space: nowrap;
+  }
+  .hud-account-chip {
+    padding: calc(3px * var(--ui-scale)) calc(9px * var(--ui-scale)) calc(3px * var(--ui-scale)) calc(5px * var(--ui-scale));
+    font-size: clamp(10px, calc(11.8px * var(--ui-scale)), 12.5px);
+    max-width: calc(145px * var(--ui-scale));
+  }
+  .potion-slot,
+  .relic-chip {
+    width: clamp(24px, calc(32px * var(--ui-scale)), 34px);
+    height: clamp(24px, calc(32px * var(--ui-scale)), 34px);
+  }
+  .potion-svg { width: calc(22px * var(--ui-scale)); height: calc(22px * var(--ui-scale)); }
+  .relic-svg { width: calc(20px * var(--ui-scale)); height: calc(20px * var(--ui-scale)); }
+
+  html.compact-desktop .hud-ship-badge { display: none; }
+  html.compact-desktop .hud-hp-bar { width: 52px; }
+  html.compact-desktop .hud-account-chip { max-width: 108px; }
+
+  /* Combat Screen: proportional dock, hand cards, orbs, plates & banners */
+  .combat-dock {
+    height: calc(256px * var(--ui-scale));
+    padding: 0 calc(18px * var(--ui-scale)) calc(14px * var(--ui-scale));
+  }
+  .dock-side {
+    width: calc(134px * var(--ui-scale));
+    gap: calc(9px * var(--ui-scale));
+  }
+  .energy-orb {
+    width: calc(82px * var(--ui-scale));
+    height: calc(82px * var(--ui-scale));
+  }
+  .energy-val { font-size: clamp(17px, calc(26px * var(--ui-scale)), 28px); }
+  .energy-sub { font-size: clamp(7.5px, calc(9.5px * var(--ui-scale)), 10px); }
+  .ship-skill-btn {
+    width: calc(118px * var(--ui-scale));
+    padding: calc(6px * var(--ui-scale)) calc(7px * var(--ui-scale));
+    border-radius: calc(10px * var(--ui-scale));
+    font-size: clamp(9.5px, calc(11.5px * var(--ui-scale)), 12px);
+  }
+  .end-turn-btn {
+    width: calc(126px * var(--ui-scale));
+    padding: calc(12px * var(--ui-scale)) calc(10px * var(--ui-scale));
+    border-radius: calc(12px * var(--ui-scale));
+    font-size: clamp(11.5px, calc(14.5px * var(--ui-scale)), 15.5px);
+  }
+  .pile-row { gap: calc(6px * var(--ui-scale)); }
+  .pile-btn {
+    min-width: calc(52px * var(--ui-scale));
+    padding: calc(6px * var(--ui-scale)) calc(8px * var(--ui-scale));
+    font-size: clamp(9.5px, calc(11px * var(--ui-scale)), 12px);
+  }
+  .pile-btn span { font-size: clamp(12px, calc(15.5px * var(--ui-scale)), 16.5px); }
+
+  .hand-zone {
+    height: calc(242px * var(--ui-scale));
+  }
+  .game-card.hand-card {
+    width: calc(160px * var(--ui-scale));
+    height: calc(228px * var(--ui-scale));
+    margin: 0 calc(-15px * var(--ui-scale));
+    border-radius: calc(14px * var(--ui-scale));
+  }
+  .game-card.hand-card .card-inner-shell {
+    padding: calc(6px * var(--ui-scale)) calc(8px * var(--ui-scale)) calc(8px * var(--ui-scale));
+    border-radius: calc(12px * var(--ui-scale));
+  }
+  .game-card.hand-card .card-cost {
+    width: calc(32px * var(--ui-scale));
+    height: calc(32px * var(--ui-scale));
+    top: calc(-10px * var(--ui-scale));
+    left: calc(-10px * var(--ui-scale));
+    font-size: clamp(12px, calc(16px * var(--ui-scale)), 17px);
+  }
+  .game-card.hand-card .card-ribbon {
+    padding: calc(5px * var(--ui-scale)) calc(6px * var(--ui-scale)) calc(5px * var(--ui-scale)) calc(20px * var(--ui-scale));
+    margin: calc(-6px * var(--ui-scale)) calc(-8px * var(--ui-scale)) calc(5px * var(--ui-scale));
+  }
+  .game-card.hand-card .card-title {
+    font-size: clamp(10px, calc(13px * var(--ui-scale)), 13.5px);
+  }
+  .game-card.hand-card .card-art-frame {
+    height: calc(68px * var(--ui-scale));
+    border-radius: calc(8px * var(--ui-scale));
+  }
+  .game-card.hand-card .card-type-pill {
+    font-size: clamp(8.5px, calc(10px * var(--ui-scale)), 10.5px);
+    padding: calc(1px * var(--ui-scale)) calc(7px * var(--ui-scale));
+    margin: calc(-9px * var(--ui-scale)) 0 calc(4px * var(--ui-scale));
+  }
+  .game-card.hand-card .card-desc {
+    font-size: clamp(9.5px, calc(11.5px * var(--ui-scale)), 12px);
+    line-height: 1.36;
+    padding: calc(4px * var(--ui-scale)) calc(5px * var(--ui-scale));
+  }
+
+  .entity-plate {
+    width: clamp(128px, calc(174px * var(--ui-scale)), 184px);
+    padding: calc(6px * var(--ui-scale)) calc(9px * var(--ui-scale));
+    border-radius: calc(11px * var(--ui-scale));
+  }
+  .entity-name-row { font-size: clamp(10px, calc(12px * var(--ui-scale)), 12.5px); }
+  .hp-track { height: clamp(12px, calc(15.5px * var(--ui-scale)), 16.5px); }
+  .hp-text { font-size: clamp(9.5px, calc(11px * var(--ui-scale)), 11.5px); }
+  .status-badge { font-size: clamp(9px, calc(10.8px * var(--ui-scale)), 11.5px); }
+  .intent-pill {
+    font-size: clamp(10px, calc(12.5px * var(--ui-scale)), 13px);
+    padding: calc(3px * var(--ui-scale)) calc(10px * var(--ui-scale));
+  }
+  .combo-bar {
+    top: calc(12px * var(--ui-scale));
+    padding: calc(5px * var(--ui-scale)) calc(14px * var(--ui-scale));
+    font-size: clamp(10.5px, calc(12.5px * var(--ui-scale)), 13px);
+  }
+  .cast-banner {
+    top: calc(68px * var(--ui-scale));
+    padding: calc(8px * var(--ui-scale)) calc(22px * var(--ui-scale));
+    min-width: calc(250px * var(--ui-scale));
+  }
+  .cast-banner-title { font-size: clamp(14px, calc(19px * var(--ui-scale)), 20px); }
+  .cast-banner-sub { font-size: clamp(10.5px, calc(12.5px * var(--ui-scale)), 13px); }
+
+  /* Map / Shop / Rest / Event / Reward panels scale cleanly too */
+  .glass-panel {
+    padding: calc(20px * var(--ui-scale)) calc(24px * var(--ui-scale));
+    gap: calc(14px * var(--ui-scale));
+    border-radius: calc(18px * var(--ui-scale));
+  }
+  .panel-title { font-size: clamp(19px, calc(26px * var(--ui-scale)), 28px); }
+  .map-sidebar {
+    width: clamp(230px, calc(300px * var(--ui-scale)), 320px);
+    padding: calc(16px * var(--ui-scale));
+  }
 }

@@ -227,8 +227,8 @@
         return Math.max(0.42, Math.min(0.62, Math.min(this.w / 640, usableH / 540)));
       }
       if (this.isCompactLandscape()) return Math.max(0.45, Math.min(0.70, this.h / 660));
-      if (this.w <= 1040) return 0.82;
-      return 1.0;
+      const usableH = Math.max(180, this.h - this.safeBounds.top - this.safeBounds.bottom);
+      return Math.max(0.50, Math.min(1.06, Math.min(this.w / 1380, usableH / 520)));
     }
 
     getPlayerAnchor() {
@@ -248,8 +248,10 @@
         const botSafe = this.h - this.safeBounds.bottom - 52;
         return { x: Math.max(105, this.w * 0.19), y: (topSafe + botSafe) * 0.52, r: Math.round(74 * sc) };
       }
-      const x = Math.max(155, Math.min(this.w * 0.21, 335));
-      const y = Math.max(this.safeBounds.top + 110, Math.min(this.h * 0.44, this.h - this.safeBounds.bottom - 95));
+      const x = Math.max(Math.round(120 * sc), Math.min(this.w * 0.21, 335));
+      const topSafe = this.safeBounds.top + Math.round(92 * sc);
+      const botSafe = this.h - this.safeBounds.bottom - Math.round(88 * sc);
+      const y = Math.max(topSafe, Math.min(this.h * 0.44, botSafe));
       return { x, y, r: Math.round(78 * sc) };
     }
 
@@ -279,11 +281,13 @@
         const p3 = pts3[index] || pts3[2];
         return { x: p3.x, y: p3.y, r: Math.round(60 * sc) };
       }
+      const topSafe = this.safeBounds.top + Math.round(96 * sc);
+      const botSafe = this.h - this.safeBounds.bottom - Math.round(92 * sc);
       const baseY = this.isCompactLandscape()
         ? (this.safeBounds.top + (this.h - this.safeBounds.bottom)) * 0.48
-        : Math.max(this.safeBounds.top + 115, Math.min(this.h * 0.43, this.h - this.safeBounds.bottom - 100));
+        : Math.max(topSafe, Math.min(this.h * 0.43, botSafe));
       if (total <= 1) {
-        return { x: Math.min(this.w - 130, Math.max(this.w * 0.75, this.w - 355)), y: baseY, r: Math.round(92 * sc) };
+        return { x: Math.min(this.w - Math.round(115 * sc), Math.max(this.w * 0.75, this.w - 355)), y: baseY, r: Math.round(92 * sc) };
       }
       if (total === 2) {
         const xs = [this.w * 0.60, this.w * 0.82];

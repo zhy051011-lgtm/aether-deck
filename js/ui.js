@@ -48,11 +48,13 @@
       this._bannerTimer = null;
       this._bannerFadeTimer = null;
 
+      this._syncViewportScale();
       this.stage = new AD.CanvasStage(document.getElementById('space-canvas'));
       AD.Game.bindStage(this.stage);
       AD.Game.onUpdate = () => this.render();
       AD.Game.onCastBanner = (payload) => this.showCastBanner(payload);
       this.stage.onResize = () => {
+        this._syncViewportScale();
         if (AD.Game.screen === 'combat') this._positionCombatAnchors();
       };
 
@@ -126,7 +128,37 @@
       setTimeout(() => el.remove(), 400);
     }
 
+    _syncViewportScale() {
+      const w = window.innerWidth || 1280;
+      const h = window.innerHeight || 800;
+      const root = document.documentElement;
+      if (w <= 760) {
+        root.style.setProperty('--ui-scale', '1');
+        root.style.setProperty('--ui-w-scale', '1');
+        root.style.setProperty('--ui-h-scale', '1');
+        root.classList.remove('compact-desktop');
+        return;
+      }
+      const ws = w / 1440;
+      const hs = h / 880;
+      const s = Math.max(0.56, Math.min(1.06, Math.min(ws, hs)));
+      root.style.setProperty('--ui-scale', s.toFixed(4));
+      root.style.setProperty('--ui-w-scale', Math.max(0.54, Math.min(1.06, ws)).toFixed(4));
+      root.style.setProperty('--ui-h-scale', Math.max(0.54, Math.min(1.06, hs)).toFixed(4));
+      root.classList.toggle('compact-desktop', w < 1180 || h < 740);
+    }
+
     _bindGlobalEvents() {
+      window.addEventListener('resize', () => {
+        this._syncViewportScale();
+        if (AD.Game.screen === 'combat') this._positionCombatAnchors();
+      });
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', () => {
+          this._syncViewportScale();
+          if (AD.Game.screen === 'combat') this._positionCombatAnchors();
+        });
+      }
       window.addEventListener('pointermove', (e) => this._onPointerMove(e));
       window.addEventListener('pointerup', (e) => this._onPointerUp(e));
       window.addEventListener('pagehide', () => AD.Game.saveRunState());
@@ -1273,6 +1305,8 @@
       this.stage.setSafeBounds(hudOffset, dockH);
 
       const msc = this.stage.getShipScale();
+      const hbW = Math.round(140 * msc);
+      const hbH = Math.round(126 * msc);
       const pHud = this.screenRoot.querySelector('#player-hud');
       if (pHud) {
         const pa = this.stage.getPlayerAnchor();
@@ -1286,6 +1320,11 @@
         const ea = this.stage.getEnemyAnchor(idx, c.enemies.length);
         el.style.left = ea.x + 'px';
         el.style.top = (ea.y - hudOffset) + 'px';
+        const hb = el.querySelector('.enemy-hitbox');
+        if (hb && window.innerWidth > 760) {
+          hb.style.width = hbW + 'px';
+          hb.style.height = hbH + 'px';
+        }
         if (e) {
           const offsetTop = Math.round((e.def.boss ? 102 : 66 * (e.def.scale || 1)) * msc);
           const offsetBot = Math.round((e.def.boss ? 92 : 60 * (e.def.scale || 1)) * msc);
