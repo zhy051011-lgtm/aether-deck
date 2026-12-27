@@ -30,7 +30,10 @@
       this.stage = null;
       this.onUpdate = () => {};
       this.onCastBanner = () => {};
+      this.onLootReveal = () => {};
       this.lastRunReport = null;
+      this.combatStartSnapshot = null;
+      this._preCombatRunState = null;
       this.stats = this._loadStats();
       this._enemyUid = 1;
     }
@@ -48,6 +51,8 @@
       this.shop = null;
       this.currentEvent = null;
       this.lastRunReport = null;
+      this.combatStartSnapshot = null;
+      this._preCombatRunState = null;
       this.screen = 'title';
       this.notify();
     }
@@ -123,69 +128,165 @@
       try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
     }
 
+    _serializeRunForSave(r, overrideStats = null) {
+      const src = overrideStats || r;
+      return {
+        shipId: r.ship.id,
+        difficulty: r.difficulty || 0,
+        act: r.act || 1,
+        totalActs: r.totalActs || 4,
+        actFloor: r.actFloor || 0,
+        actMaxFloors: r.actMaxFloors || 10,
+        hp: src.hp,
+        maxHp: src.maxHp,
+        credits: src.credits,
+        relics: src.relics.slice(),
+        potions: src.potions.slice(),
+        deck: src.deck.map(c => ({ uid: c.uid, id: c.id, upgraded: !!c.upgraded })),
+        mapNodes: r.map.nodes.map(n => ({ id: n.id, layer: n.layer, col: n.col, type: n.type, x: n.x, y: n.y, next: n.next.slice(), visited: !!n.visited })),
+        currentNodeId: r.currentNodeId,
+        floor: r.floor,
+        totalFloors: r.totalFloors,
+        seenEvents: r.seenEvents.slice(),
+        kills: src.kills,
+        ultCharge: src.ultCharge || 0,
+        turns: src.turns,
+        maxCombo: src.maxCombo,
+        cardsPlayedTotal: src.cardsPlayedTotal
+      };
+    }
+
+    _serializeCombatForSave(c) {
+      return {
+        nodeId: c.node.id,
+        enemies: c.enemies.map(e => ({
+          uid: e.uid, id: e.id, hp: e.hp, maxHp: e.maxHp, block: e.block, phase2: !!e.phase2,
+          status: Object.assign({}, e.status),
+          intent: e.intent ? Object.assign({}, e.intent) : null
+        })),
+        player: {
+          hp: c.player.hp, maxHp: c.player.maxHp, block: c.player.block,
+          energy: c.player.energy, maxEnergy: c.player.maxEnergy,
+          status: Object.assign({}, c.player.status)
+        },
+        drawPile: c.drawPile.map(x => ({ uid: x.uid, id: x.id, upgraded: !!x.upgraded })),
+        hand: c.hand.map(x => ({ uid: x.uid, id: x.id, upgraded: !!x.upgraded })),
+        discardPile: c.discardPile.map(x => ({ uid: x.uid, id: x.id, upgraded: !!x.upgraded })),
+        exhaustPile: c.exhaustPile.map(x => ({ uid: x.uid, id: x.id, upgraded: !!x.upgraded })),
+        turn: c.turn,
+        skillCooldown: c.skillCooldown || 0,
+        cardsPlayedThisTurn: c.cardsPlayedThisTurn,
+        resonanceTriggeredThisTurn: c.resonanceTriggeredThisTurn,
+        quantumCapUsedThisTurn: c.quantumCapUsedThisTurn,
+        firstAttackThisCombat: c.firstAttackThisCombat,
+        emergencyUsed: c.emergencyUsed,
+        log: (c.log || []).slice(0, 12)
+      };
+    }
+
+    _captureCombatStartSnapshot() {
+      if (!this.run || !this.combat) return;
+      const runSnap = this._serializeRunForSave(this.run, this._preCombatRunState || this.run);
+      const combatSnap = this._serializeCombatForSave(this.combat);
+      this.combatStartSnapshot = {
+        run: JSON.parse(JSON.stringify(runSnap)),
+        combat: JSON.parse(JSON.stringify(combatSnap))
+      };
+    }
+
+    canRestartCurrentCombat() {
+      return !!(this.screen === 'combat' && this.combat && !this.combat.ended && !this.combat.busy && this.combatStartSnapshot);
+    }
+
+    restartCurrentCombat() {
+      if (!this.canRestartCurrentCombat()) return false;
+      const snap = JSON.parse(JSON.stringify(this.combatStartSnapshot));
+      const r = snap.run;
+      const cs = snap.combat;
+      const ship = this.run.ship;
+
+      // Restore exact pre-combat run resources (HP, potions, credits, ultCharge, kills, turns)
+      this.run.hp = r.hp;
+      this.run.maxHp = r.maxHp;
+      this.run.credits = r.credits;
+      this.run.relics = r.relics.slice();
+      this.run.potions = r.potions.slice();
+      this.run.deck = r.deck.map(c => ({ uid: c.uid, id: c.id, upgraded: !!c.upgraded }));
+      this.run.kills = r.kills || 0;
+      this.run.ultCharge = r.ultCharge || 0;
+      this.run.turns = r.turns || 0;
+      this.run.maxCombo = r.maxCombo || 0;
+      this.run.cardsPlayedTotal = r.cardsPlayedTotal || 0;
+
+      const node = this.run.map.nodes.find(n => n.id === cs.nodeId) || this.combat.node;
+      this.combat = {
+        node,
+        ship,
+        enemies: cs.enemies.map(e => ({
+          uid: e.uid, id: e.id, def: AD.Data.ENEMIES[e.id],
+          hp: e.hp, maxHp: e.maxHp, block: e.block, phase2: !!e.phase2,
+          status: Object.assign({}, e.status),
+          intent: e.intent ? Object.assign({}, e.intent) : null
+        })),
+        player: {
+          hp: cs.player.hp, maxHp: cs.player.maxHp, block: cs.player.block,
+          energy: cs.player.energy, maxEnergy: cs.player.maxEnergy,
+          status: Object.assign({}, cs.player.status)
+        },
+        drawPile: cs.drawPile.map(x => ({ uid: x.uid, id: x.id, upgraded: !!x.upgraded })),
+        hand: cs.hand.map(x => ({ uid: x.uid, id: x.id, upgraded: !!x.upgraded })),
+        discardPile: cs.discardPile.map(x => ({ uid: x.uid, id: x.id, upgraded: !!x.upgraded })),
+        exhaustPile: cs.exhaustPile.map(x => ({ uid: x.uid, id: x.id, upgraded: !!x.upgraded })),
+        turn: cs.turn || 1,
+        skillCooldown: cs.skillCooldown || 0,
+        cardsPlayedThisTurn: cs.cardsPlayedThisTurn || 0,
+        resonanceTriggeredThisTurn: !!cs.resonanceTriggeredThisTurn,
+        quantumCapUsedThisTurn: !!cs.quantumCapUsedThisTurn,
+        firstAttackThisCombat: !!cs.firstAttackThisCombat,
+        emergencyUsed: !!cs.emergencyUsed,
+        busy: false,
+        ended: false,
+        hasRelic: (id) => this.hasRelic(id),
+        log: (cs.log || []).slice()
+      };
+      this.pushLog('重置', '时空回溯：已重开本关第 1 回合（初始手牌与牌堆顺序不变）', '#38bdf8');
+      AD.Audio.play('nexus_chrono');
+      if (this.stage) {
+        const pa = this.stage.getPlayerAnchor();
+        if (this.stage.spawnChronoRipple) this.stage.spawnChronoRipple(pa.x, pa.y, 240, '#38bdf8', 0.65);
+      }
+      this.emitBanner({
+        actor: 'system',
+        title: '↺ 时空回溯 · 已重开本关',
+        subtitle: '已恢复至进关第 1 回合状态，手牌与抽牌顺序完全不变',
+        color: '#38bdf8',
+        duration: 1400
+      });
+      this.notify();
+      return true;
+    }
+
     saveRunState() {
       if (!this.run || this.screen === 'title' || this.screen === 'victory' || this.screen === 'defeat') return;
       try {
         const r = this.run;
         const activeAcc = (AD.Account && AD.Account.getActiveAccount) ? AD.Account.getActiveAccount() : null;
+        const useStartSnap = (this.screen === 'combat' && this.combat && !this.combat.ended && this.combatStartSnapshot);
         const payload = {
           version: 2,
           ownerUid: activeAcc ? activeAcc.uid : null,
           savedAt: Date.now(),
           screen: this.screen,
-          run: {
-            shipId: r.ship.id,
-            difficulty: r.difficulty || 0,
-            act: r.act || 1,
-            totalActs: r.totalActs || 4,
-            actFloor: r.actFloor || 0,
-            actMaxFloors: r.actMaxFloors || 10,
-            hp: (this.screen === 'combat' && this.combat) ? this.combat.player.hp : r.hp,
-            maxHp: r.maxHp,
-            credits: r.credits,
-            relics: r.relics.slice(),
-            potions: r.potions.slice(),
-            deck: r.deck.map(c => ({ uid: c.uid, id: c.id, upgraded: !!c.upgraded })),
-            mapNodes: r.map.nodes.map(n => ({ id: n.id, layer: n.layer, col: n.col, type: n.type, x: n.x, y: n.y, next: n.next.slice(), visited: !!n.visited })),
-            currentNodeId: r.currentNodeId,
-            floor: r.floor,
-            totalFloors: r.totalFloors,
-            seenEvents: r.seenEvents.slice(),
-            kills: r.kills,
-            ultCharge: r.ultCharge || 0,
-            turns: r.turns,
-            maxCombo: r.maxCombo,
-            cardsPlayedTotal: r.cardsPlayedTotal
-          }
+          // Slay-the-Spire style stage entry save: exiting mid-combat & resuming restarts Turn 1 with identical deck order!
+          run: useStartSnap
+            ? JSON.parse(JSON.stringify(this.combatStartSnapshot.run))
+            : this._serializeRunForSave(r)
         };
 
         if (this.screen === 'combat' && this.combat && !this.combat.ended) {
-          const c = this.combat;
-          payload.combat = {
-            nodeId: c.node.id,
-            enemies: c.enemies.map(e => ({
-              uid: e.uid, id: e.id, hp: e.hp, maxHp: e.maxHp, block: e.block, phase2: !!e.phase2,
-              status: Object.assign({}, e.status),
-              intent: e.intent ? Object.assign({}, e.intent) : null
-            })),
-            player: {
-              hp: c.player.hp, maxHp: c.player.maxHp, block: c.player.block,
-              energy: c.player.energy, maxEnergy: c.player.maxEnergy,
-              status: Object.assign({}, c.player.status)
-            },
-            drawPile: c.drawPile.map(x => ({ uid: x.uid, id: x.id, upgraded: !!x.upgraded })),
-            hand: c.hand.map(x => ({ uid: x.uid, id: x.id, upgraded: !!x.upgraded })),
-            discardPile: c.discardPile.map(x => ({ uid: x.uid, id: x.id, upgraded: !!x.upgraded })),
-            exhaustPile: c.exhaustPile.map(x => ({ uid: x.uid, id: x.id, upgraded: !!x.upgraded })),
-            turn: c.turn,
-            skillCooldown: c.skillCooldown || 0,
-            cardsPlayedThisTurn: c.cardsPlayedThisTurn,
-            resonanceTriggeredThisTurn: c.resonanceTriggeredThisTurn,
-            quantumCapUsedThisTurn: c.quantumCapUsedThisTurn,
-            firstAttackThisCombat: c.firstAttackThisCombat,
-            emergencyUsed: c.emergencyUsed,
-            log: (c.log || []).slice(0, 12)
-          };
+          payload.combat = useStartSnap
+            ? JSON.parse(JSON.stringify(this.combatStartSnapshot.combat))
+            : this._serializeCombatForSave(this.combat);
         } else if (this.screen === 'reward' && this.reward) {
           const rw = this.reward;
           payload.reward = {
@@ -196,7 +297,9 @@
             potionTaken: rw.potionTaken,
             healMsg: rw.healMsg,
             cards: rw.cards.map(x => ({ uid: x.uid, id: x.id, upgraded: !!x.upgraded })),
-            cardTaken: rw.cardTaken
+            cardTaken: rw.cardTaken,
+            cardSkipped: !!rw.cardSkipped,
+            pickedCard: rw.pickedCard ? { uid: rw.pickedCard.uid, id: rw.pickedCard.id, upgraded: !!rw.pickedCard.upgraded } : null
           };
         } else if (this.screen === 'act_clear' && this.actClear) {
           const ac = this.actClear;
@@ -286,6 +389,8 @@
           AD.Data.syncUidSeq(this.run.deck);
         }
         this.combat = null;
+        this.combatStartSnapshot = null;
+        this._preCombatRunState = null;
         this.reward = null;
         this.actClear = null;
         this.shop = null;
@@ -322,6 +427,11 @@
           if (AD.Data.syncUidSeq) {
             AD.Data.syncUidSeq([...this.combat.drawPile, ...this.combat.hand, ...this.combat.discardPile, ...this.combat.exhaustPile]);
           }
+          // Preserve this exact stage-entry state as the restart snapshot!
+          this.combatStartSnapshot = {
+            run: JSON.parse(JSON.stringify(r)),
+            combat: JSON.parse(JSON.stringify(cs))
+          };
           this.screen = 'combat';
         } else if (data.screen === 'reward' && data.reward) {
           const rw = data.reward;
@@ -333,7 +443,9 @@
             potionTaken: rw.potionTaken,
             healMsg: rw.healMsg || '',
             cards: rw.cards || [],
-            cardTaken: rw.cardTaken
+            cardTaken: rw.cardTaken,
+            cardSkipped: !!rw.cardSkipped,
+            pickedCard: rw.pickedCard || null
           };
           this.screen = 'reward';
         } else if (data.screen === 'act_clear' && data.actClear) {
@@ -396,6 +508,12 @@
       this.onCastBanner(payload);
     }
 
+    emitLootReveal(items) {
+      if (items && items.length && this.onLootReveal) {
+        this.onLootReveal(items);
+      }
+    }
+
     pushLog(actor, text, color = '#cbd5e1') {
       if (!this.combat) return;
       this.combat.log.unshift({ actor, text, color, turn: this.combat.turn });
@@ -446,6 +564,8 @@
       this.stats.runs++;
       this._saveStats();
       this.combat = null;
+      this.combatStartSnapshot = null;
+      this._preCombatRunState = null;
       this.reward = null;
       this.actClear = null;
       this.shop = null;
@@ -727,6 +847,22 @@
     }
 
     startCombat(node) {
+      // Freeze pre-combat run resources before combat starts (for exact Turn-1 restart & exit-resume S/L)
+      this.combatStartSnapshot = null;
+      this._preCombatRunState = {
+        hp: this.run.hp,
+        maxHp: this.run.maxHp,
+        credits: this.run.credits,
+        relics: this.run.relics.slice(),
+        potions: this.run.potions.slice(),
+        deck: this.run.deck.map(c => ({ uid: c.uid, id: c.id, upgraded: !!c.upgraded })),
+        kills: this.run.kills || 0,
+        ultCharge: this.run.ultCharge || 0,
+        turns: this.run.turns || 0,
+        maxCombo: this.run.maxCombo || 0,
+        cardsPlayedTotal: this.run.cardsPlayedTotal || 0
+      };
+
       const enemies = this._pickEncounter(node);
       const drawPile = shuffle(this.run.deck.map(c => Object.assign({}, c)));
       const ship = this.run.ship;
@@ -782,7 +918,6 @@
       }
 
       this.screen = 'combat';
-      this.notify();
       this.startPlayerTurn();
     }
 
@@ -1043,6 +1178,9 @@
       });
 
       this._drawCards(drawCount);
+      if (c.turn === 1 && !this.combatStartSnapshot) {
+        this._captureCombatStartSnapshot();
+      }
       AD.Audio.play('draw');
       this.emitBanner({
         actor: 'system',
@@ -1911,6 +2049,8 @@
       if (!c || c.ended) return;
       c.ended = true;
       c.busy = false;
+      this.combatStartSnapshot = null;
+      this._preCombatRunState = null;
       this.run.hp = c.player.hp;
 
       let healMsg = '';
@@ -1984,15 +2124,26 @@
         potionTaken: false,
         healMsg,
         cards: AD.Data.rollRewardCards(3, isElite, false, this.run.ship.id),
-        cardTaken: false
+        cardTaken: false,
+        cardSkipped: false,
+        pickedCard: null
       };
       this.screen = 'reward';
       this.notify();
+      if (grantedRelic) {
+        this.emitLootReveal([{
+          kind: 'relic',
+          relic: grantedRelic,
+          badge: isElite ? '精英击破 · 掉落遗物' : '深空战利品 · 获得遗物'
+        }]);
+      }
     }
 
     _handleDefeat() {
       const c = this.combat;
       if (c) { c.ended = true; c.busy = false; }
+      this.combatStartSnapshot = null;
+      this._preCombatRunState = null;
       this.run.hp = 0;
       this.lastRunReport = (AD.Account && AD.Account.getActiveAccount())
         ? AD.Account.recordRunResult(this.run, false)
@@ -2024,6 +2175,7 @@
       this.actClear.relicPicked = relic;
       AD.Audio.play('resonance');
       this.notify();
+      this.emitLootReveal([{ kind: 'relic', relic, badge: '已装配 · 大关传奇遗物' }]);
     }
 
     pickActRareCard(index) {
@@ -2034,6 +2186,7 @@
       this.actClear.cardResolved = true;
       AD.Audio.play('buff');
       this.notify();
+      this.emitLootReveal([{ kind: 'card', card, badge: '已收入 · 稀有战术卡牌' }]);
     }
 
     skipActRareCard() {
@@ -2065,7 +2218,8 @@
 
     claimRewardPotion() {
       if (!this.reward || !this.reward.potion || this.reward.potionTaken) return false;
-      const ok = this.addPotion(this.reward.potion.id);
+      const pot = this.reward.potion;
+      const ok = this.addPotion(pot.id);
       if (!ok) {
         AD.Audio.play('error');
         return false;
@@ -2073,6 +2227,7 @@
       this.reward.potionTaken = true;
       AD.Audio.play('buff');
       this.notify();
+      this.emitLootReveal([{ kind: 'potion', potion: pot, badge: '已装填 · 战术合剂' }]);
       return true;
     }
 
@@ -2082,17 +2237,46 @@
       if (!card) return;
       this.run.deck.push(card);
       this.reward.cardTaken = true;
+      this.reward.pickedCard = card;
       AD.Audio.play('buff');
-      this.screen = 'map';
+      // Stay on reward screen so player never misses unclaimed potions / relics!
       this.notify();
+      this.emitLootReveal([{ kind: 'card', card, badge: '已收入卡组 · 新卡牌' }]);
     }
 
     skipRewardCard() {
       if (!this.reward || this.reward.cardTaken) return;
       this.run.credits += 15;
       this.reward.cardTaken = true;
+      this.reward.cardSkipped = true;
       AD.Audio.play('click');
+      this.notify();
+    }
+
+    getUnclaimedRewardItems() {
+      const missing = [];
+      if (this.screen === 'reward' && this.reward) {
+        if (!this.reward.cardTaken) missing.push('🃏 免费 3 选 1 战术卡牌（或跳过换 +15 星币）');
+        const hasPotSlot = this.run && this.run.potions.some(p => !p);
+        if (this.reward.potion && !this.reward.potionTaken && hasPotSlot) {
+          missing.push(`🧪 掉落的战术合剂【${this.reward.potion.name}】`);
+        }
+      } else if (this.screen === 'act_clear' && this.actClear) {
+        if (!this.actClear.relicPicked && this.actClear.bossRelics.length > 0) {
+          missing.push('👑 传奇 Boss 遗物三选一');
+        }
+        if (!this.actClear.cardResolved) {
+          missing.push('★ 必出稀有战术卡牌三选一（或换 +25 星币）');
+        }
+      }
+      return missing;
+    }
+
+    leaveReward() {
+      if (this.screen !== 'reward') return;
+      this.reward = null;
       this.screen = 'map';
+      AD.Audio.play('click');
       this.notify();
     }
 
@@ -2111,22 +2295,29 @@
       if (this.screen !== 'rest') return;
       const card = this.run.deck.find(c => c.uid === cardUid && !c.upgraded);
       if (!card) return;
+      const beforeCard = { uid: card.uid, id: card.id, upgraded: false };
       card.upgraded = true;
-      AD.Audio.play('buff');
+      const afterCard = { uid: card.uid, id: card.id, upgraded: true };
+      AD.Audio.play('resonance');
       this.screen = 'map';
       this.notify();
+      this.emitLootReveal([{ kind: 'upgrade', beforeCard, afterCard, badge: '干船坞超频强化完成' }]);
     }
 
     restSupply() {
       if (this.screen !== 'rest') return;
       this.run.credits += 25;
       const pot = AD.Data.rollRandomPotion();
-      if (!this.addPotion(pot.id)) {
+      const added = this.addPotion(pot.id);
+      if (!added) {
         this.run.credits += 25; // bonus if belt full
       }
       AD.Audio.play('buff');
       this.screen = 'map';
       this.notify();
+      if (added) {
+        this.emitLootReveal([{ kind: 'potion', potion: pot, badge: '星港补给 · 获得合剂' }]);
+      }
     }
 
     // === BLACK MARKET SHOP ===
@@ -2247,11 +2438,19 @@
       const choice = this.currentEvent.def.choices[index];
       if (!choice || !choice.canChoose(this.run)) return;
 
+      const revealed = [];
       const api = {
-        grantRandomRelic: () => this.grantRandomRelic(),
+        grantRandomRelic: () => {
+          const r = this.grantRandomRelic();
+          if (r) revealed.push({ kind: 'relic', relic: r, badge: '事件回收 · 星际遗物' });
+          return r;
+        },
         grantRandomPotion: () => {
           const p = AD.Data.rollRandomPotion();
-          if (this.addPotion(p.id)) return p;
+          if (this.addPotion(p.id)) {
+            revealed.push({ kind: 'potion', potion: p, badge: '事件获取 · 战术合剂' });
+            return p;
+          }
           this.run.credits += 30;
           return null;
         },
@@ -2262,14 +2461,36 @@
           const pick = pool[Math.floor(Math.random() * pool.length)];
           const inst = AD.Data.createCard(pick.id, upgraded);
           this.run.deck.push(inst);
+          revealed.push({ kind: 'card', card: inst, badge: upgraded ? '事件获得 · 已超频卡牌' : '事件获得 · 战术卡牌' });
           return inst;
+        },
+        upgradeRandomCards: (count = 1) => {
+          const pool = this.run.deck.filter(c => !c.upgraded);
+          const upgradedList = [];
+          for (let i = 0; i < count && pool.length > 0; i++) {
+            const idx = Math.floor(Math.random() * pool.length);
+            const picked = pool.splice(idx, 1)[0];
+            const beforeCard = { uid: picked.uid, id: picked.id, upgraded: false };
+            picked.upgraded = true;
+            const afterCard = { uid: picked.uid, id: picked.id, upgraded: true };
+            upgradedList.push(picked);
+            revealed.push({ kind: 'upgrade', beforeCard, afterCard, badge: '随机超频强化揭晓' });
+          }
+          return upgradedList;
+        },
+        recordRemovedCard: (removed) => {
+          if (removed) revealed.push({ kind: 'remove', card: removed, badge: '卡组精简 · 已移除卡牌' });
         }
       };
 
       const msg = choice.resolve(this.run, api);
       this.currentEvent.resolvedText = msg;
-      AD.Audio.play('buff');
+      this.currentEvent.revealedItems = revealed;
+      AD.Audio.play(revealed.some(x => x.kind === 'upgrade' || x.kind === 'relic') ? 'resonance' : 'buff');
       this.notify();
+      if (revealed.length > 0) {
+        this.emitLootReveal(revealed);
+      }
     }
 
     leaveEvent() {
@@ -2282,6 +2503,8 @@
       this.saveRunState();
       this.screen = 'title';
       this.combat = null;
+      this.combatStartSnapshot = null;
+      this._preCombatRunState = null;
       this.notify();
     }
   }

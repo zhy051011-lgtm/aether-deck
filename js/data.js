@@ -1485,15 +1485,20 @@
           label: '注入全部算力超频',
           hint: '随机升级卡组中 2 张卡牌至 + 版本',
           canChoose: (run) => run.deck.some(c => !c.upgraded),
-          resolve: (run) => {
-            const pool = run.deck.filter(c => !c.upgraded);
-            const names = [];
-            for (let i = 0; i < 2 && pool.length > 0; i++) {
-              const idx = Math.floor(Math.random() * pool.length);
-              const picked = pool.splice(idx, 1)[0];
-              picked.upgraded = true;
-              names.push(getCardDef(picked).displayName);
-            }
+          resolve: (run, api) => {
+            const upgraded = (api && api.upgradeRandomCards)
+              ? api.upgradeRandomCards(2)
+              : (() => {
+                const pool = run.deck.filter(c => !c.upgraded);
+                const list = [];
+                for (let i = 0; i < 2 && pool.length > 0; i++) {
+                  const picked = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+                  picked.upgraded = true;
+                  list.push(picked);
+                }
+                return list;
+              })();
+            const names = upgraded.map(c => getCardDef(c).displayName);
             return `光锻炉瞬间重构了你的武器协议！【${names.join('】、【')}】已超频升级！`;
           }
         },
@@ -1560,9 +1565,10 @@
           label: '净化冗余初始模块',
           hint: '移除卡组中最旧的 1 张初始基础牌，大幅提升抽牌纯度',
           canChoose: (run) => run.deck.some(c => CARDS[c.id] && CARDS[c.id].rarity === 'starter') && run.deck.length > 5,
-          resolve: (run) => {
+          resolve: (run, api) => {
             const targetIdx = run.deck.findIndex(c => CARDS[c.id] && CARDS[c.id].rarity === 'starter');
             const removed = run.deck.splice(targetIdx >= 0 ? targetIdx : 0, 1)[0];
+            if (api && api.recordRemovedCard) api.recordRemovedCard(removed);
             return `方碑发出一道清澈的脉冲，从你的卡组中精简移除了【${getCardDef(removed).displayName}】！`;
           }
         },

@@ -19,6 +19,9 @@
       this.toastEl = document.getElementById('toast');
       this.tooltip = document.getElementById('tooltip');
       this.modalRoot = document.getElementById('modal-root');
+      this.showcaseRoot = document.getElementById('showcase-root');
+      this._showcaseOpenAt = 0;
+      this._showcaseActive = false;
 
       this.selectedShipId = AD.Data.SHIPS[0].id;
       this.selectedDifficulty = 0;
@@ -53,6 +56,7 @@
       AD.Game.bindStage(this.stage);
       AD.Game.onUpdate = () => this.render();
       AD.Game.onCastBanner = (payload) => this.showCastBanner(payload);
+      AD.Game.onLootReveal = (items) => this.openLootShowcase(items);
       this.stage.onResize = () => {
         this._syncViewportScale();
         if (AD.Game.screen === 'combat') this._positionCombatAnchors();
@@ -175,6 +179,13 @@
       window.addEventListener('keydown', (e) => {
         const tag = e.target && e.target.tagName ? e.target.tagName.toUpperCase() : '';
         const typing = (tag === 'INPUT' || tag === 'TEXTAREA' || (e.target && e.target.isContentEditable));
+        if (this._showcaseActive) {
+          if ((e.key === 'Escape' || e.key === 'Enter' || e.code === 'Space') && (Date.now() - this._showcaseOpenAt > 320)) {
+            e.preventDefault();
+            this.closeLootShowcase();
+          }
+          return;
+        }
         if (this.modalState) {
           if (e.key === 'Escape') this.closeModal();
           return;
@@ -694,6 +705,7 @@
 
           <div class="hud-group">
             ${hudAcctHtml}
+            ${inCombat && AD.Game.combatStartSnapshot ? `<button class="hud-btn hud-desktop-only hud-restart-btn" id="btn-restart-combat" title="重开本关（回到第 1 回合开场，初始手牌与牌堆顺序不变）">↺ 重开</button>` : ''}
             <button class="hud-btn" id="btn-view-deck">🃏 ${run.deck.length}</button>
             <button class="hud-btn hud-desktop-only" id="btn-hud-lb">🏆 排行</button>
             <button class="hud-btn hud-desktop-only" id="btn-compendium">📚 图鉴</button>
@@ -749,6 +761,8 @@
       });
 
       this.topHud.querySelector('#btn-view-deck').onclick = () => this.openPileModal('当前完整卡组', run.deck);
+      const restartBtn = this.topHud.querySelector('#btn-restart-combat');
+      if (restartBtn) restartBtn.onclick = () => this.openRestartCombatConfirmModal();
       const acctBtn = this.topHud.querySelector('#btn-hud-account');
       if (acctBtn) acctBtn.onclick = () => this.openAccountModal('profile');
       const lbBtn = this.topHud.querySelector('#btn-hud-lb');
@@ -796,6 +810,7 @@
                 <span style="color:#facc15">✦ <b>${saved.credits}</b></span>
                 <span>🃏 <b>${saved.deckCount}</b> 牌</span>
               </div>
+              ${saved.screen === 'combat' ? `<div style="font-size:11px; color:#7dd3fc; margin-top:4px;">↺ 退出重进将从本关第 1 回合重新出牌（手牌顺序不变）</div>` : ''}
             </div>
           </div>
           <button class="btn-continue" id="btn-continue-run">▶ 继续上次航行</button>
@@ -1483,17 +1498,10 @@
       return `<div class="intent-pill" style="--intent-col:${col}" data-tip="${tip.replace(/"/g, '&quot;')}">${icon} ${text}</div>`;
     }
 
-    // === REWARD SCREEN ===
+    // === REWARD SCREEN (WITH ACCIDENTAL-SKIP GUARD & RELIC SHOWCASE) ===
     renderReward() {
       const rw = AD.Game.reward;
       if (!rw) return;
-
-      const cardsHtml = rw.cards.map((c, i) => `
-        <div class="reward-card-slot" data-pick="${i}">
-          ${this.renderCardHTML(c)}
-          <button class="btn-secondary" style="padding:6px 18px; font-size:12px;">收入卡组</button>
-        </div>
-      `).join('');
 
       const hasPotSlot = AD.Game.run.potions.some(p => !p);
       let potionLootHtml = '';
@@ -1503,10 +1511,53 @@
         } else {
           potionLootHtml = `<div class="loot-pill claimable" id="btn-claim-pot" style="border-color:${rw.potion.color}; color:${rw.potion.color}">
             <span style="width:22px;height:22px;display:inline-flex">${AD.Art.potionSvg(rw.potion.icon)}</span>
-            <span>点击拾取合剂【${rw.potion.name}】${hasPotSlot ? '' : '（槽位已满）'}</span>
+            <span><b>点击拾取合剂【${rw.potion.name}】</b>— ${rw.potion.desc}${hasPotSlot ? '' : '（槽位已满）'}</span>
           </div>`;
         }
       }
+
+      const relicBannerHtml = rw.relic ? `
+        <div class="reward-relic-banner" id="btn-inspect-rw-relic" style="--rel-col:${rw.relic.color}" title="点击展开大图查看遗物">
+          <div class="reward-relic-icon" style="color:${rw.relic.color}">${AD.Art.relicSvg(rw.relic.icon)}</div>
+          <div class="reward-relic-info">
+            <div class="reward-relic-tag">◈ 新获得星际遗物 · 已自动装备（点击重看详情）</div>
+            <div class="reward-relic-name" style="color:${rw.relic.color}">${rw.relic.name}</div>
+            <div class="reward-relic-desc">${rw.relic.desc}</div>
+          </div>
+        </div>
+      ` : '';
+
+      let cardsSectionHtml = '';
+      if (!rw.cardTaken) {
+        const cardsHtml = rw.cards.map((c, i) => `
+          <div class="reward-card-slot" data-pick="${i}">
+            ${this.renderCardHTML(c)}
+            <button class="btn-secondary" style="padding:6px 18px; font-size:12px;">收入卡组</button>
+          </div>
+        `).join('');
+        cardsSectionHtml = `
+          <div style="font-size:14px; color:#cbd5e1;">从以下 3 张战术卡牌中选择 1 张加入你的卡组：</div>
+          <div class="reward-cards-row">${cardsHtml}</div>
+          <button class="btn-secondary" id="btn-skip-reward">跳过选牌（改领 +15 星币）</button>
+        `;
+      } else if (rw.pickedCard) {
+        const pDef = AD.Data.getCardDef(rw.pickedCard);
+        cardsSectionHtml = `
+          <div class="reward-done-chip" id="btn-inspect-picked-card" title="点击查看卡牌详情">
+            <span style="color:#4ade80; font-weight:900;">✔ 已将【${pDef.displayName}】收入卡组</span>
+            <span style="font-size:11.5px; color:#7dd3fc;">点击再看卡面 ↗</span>
+          </div>
+        `;
+      } else {
+        cardsSectionHtml = `
+          <div class="reward-done-chip">
+            <span style="color:#facc15; font-weight:900;">✔ 已跳过选牌，改领 +15 星币</span>
+          </div>
+        `;
+      }
+
+      const missing = AD.Game.getUnclaimedRewardItems();
+      const allClaimed = missing.length === 0;
 
       this.screenRoot.innerHTML = `
         <div class="center-panel-wrap">
@@ -1515,16 +1566,16 @@
             <h2 class="panel-title">战利品回收舱</h2>
             <div class="loot-pills">
               <div class="loot-pill" style="color:#facc15">✦ 获得 +${rw.credits} 星币</div>
-              ${rw.relic ? `<div class="loot-pill" style="border-color:${rw.relic.color}; color:${rw.relic.color}">
-                <span style="width:20px;height:20px;display:inline-flex">${AD.Art.relicSvg(rw.relic.icon)}</span>
-                <span>获得遗物【${rw.relic.name}】— ${rw.relic.desc}</span>
-              </div>` : ''}
               ${potionLootHtml}
               ${rw.healMsg ? `<div class="loot-pill" style="border-color:#34d399; color:#34d399">✚ ${rw.healMsg}</div>` : ''}
             </div>
-            <div style="font-size:14px; color:#cbd5e1;">从以下 3 张战术卡牌中选择 1 张加入你的卡组：</div>
-            <div class="reward-cards-row">${cardsHtml}</div>
-            <button class="btn-secondary" id="btn-skip-reward">跳过选牌（改领 +15 星币）</button>
+            ${relicBannerHtml}
+            ${cardsSectionHtml}
+            <div class="reward-footer-bar">
+              <button class="${allClaimed ? 'btn-continue' : 'btn-secondary'}" id="btn-leave-reward" style="padding:11px 28px; font-size:14.5px;">
+                ${allClaimed ? '✦ 战利品已收齐 · 返回星图继续航行 →' : `返回星图继续航行（还有 ${missing.length} 项未领）→`}
+              </button>
+            </div>
           </div>
         </div>
       `;
@@ -1532,10 +1583,27 @@
       this._attachCardKeywordHover(this.screenRoot);
       const potBtn = this.screenRoot.querySelector('#btn-claim-pot');
       if (potBtn) potBtn.onclick = () => AD.Game.claimRewardPotion();
+      const relicInspect = this.screenRoot.querySelector('#btn-inspect-rw-relic');
+      if (relicInspect && rw.relic) {
+        relicInspect.onclick = () => this.openLootShowcase([{ kind: 'relic', relic: rw.relic, badge: '本关战利品遗物' }]);
+      }
+      const pickedInspect = this.screenRoot.querySelector('#btn-inspect-picked-card');
+      if (pickedInspect && rw.pickedCard) {
+        pickedInspect.onclick = () => this.openLootShowcase([{ kind: 'card', card: rw.pickedCard, badge: '已收入卡组' }]);
+      }
       this.screenRoot.querySelectorAll('.reward-card-slot').forEach(el => {
         el.onclick = () => AD.Game.pickRewardCard(parseInt(el.dataset.pick, 10));
       });
-      this.screenRoot.querySelector('#btn-skip-reward').onclick = () => AD.Game.skipRewardCard();
+      const skipBtn = this.screenRoot.querySelector('#btn-skip-reward');
+      if (skipBtn) skipBtn.onclick = () => AD.Game.skipRewardCard();
+      this.screenRoot.querySelector('#btn-leave-reward').onclick = () => {
+        const unclaimed = AD.Game.getUnclaimedRewardItems();
+        if (unclaimed.length > 0) {
+          this.openUnclaimedRewardGuardModal(unclaimed, () => AD.Game.leaveReward());
+        } else {
+          AD.Game.leaveReward();
+        }
+      };
     }
 
     // === ACT CLEAR BOSS RELIC & RARE CARD TRANSITION ===
@@ -1607,7 +1675,14 @@
       const skipBtn = this.screenRoot.querySelector('#btn-act-skip-card');
       if (skipBtn) skipBtn.onclick = () => AD.Game.skipActRareCard();
       const nextBtn = this.screenRoot.querySelector('#btn-next-act');
-      if (nextBtn && readyToWarp) nextBtn.onclick = () => AD.Game.advanceToNextAct();
+      if (nextBtn && readyToWarp) nextBtn.onclick = () => {
+        const unclaimed = AD.Game.getUnclaimedRewardItems();
+        if (unclaimed.length > 0) {
+          this.openUnclaimedRewardGuardModal(unclaimed, () => AD.Game.advanceToNextAct(), `进入【${nextInfo.shortName}】`);
+        } else {
+          AD.Game.advanceToNextAct();
+        }
+      };
     }
 
     // === REST STATION (3 CHOICES + SIDE-BY-SIDE UPGRADE) ===
@@ -1762,15 +1837,61 @@
       this.screenRoot.querySelector('#btn-shop-leave').onclick = () => AD.Game.leaveShop();
     }
 
-    // === MYSTERY EVENT ===
+    // === MYSTERY EVENT (WITH INLINE REVEAL PREVIEW STRIP) ===
     renderEvent() {
       const ev = AD.Game.currentEvent;
       if (!ev) return;
 
       let actionHtml = '';
       if (ev.resolvedText) {
+        const items = ev.revealedItems || [];
+        let previewHtml = '';
+        if (items.length > 0) {
+          const cardsRow = items.map((it, idx) => {
+            if (it.kind === 'upgrade') {
+              const defAfter = AD.Data.getCardDef(it.afterCard);
+              return `<div class="event-reveal-chip" data-ev-rev="${idx}" style="border-color:#4ade80;">
+                <span style="color:#4ade80; font-weight:900;">⚡ 强化：${defAfter.displayName}</span>
+                <span class="event-reveal-sub">${defAfter.desc(defAfter, null, null).replace(/<[^>]+>/g, '')}</span>
+                <span class="event-reveal-link">点击对比动画 ↗</span>
+              </div>`;
+            }
+            if (it.kind === 'card') {
+              const def = AD.Data.getCardDef(it.card);
+              return `<div class="event-reveal-chip" data-ev-rev="${idx}" style="border-color:#38bdf8;">
+                <span style="color:#7dd3fc; font-weight:900;">🃏 获得卡牌：${def.displayName}</span>
+                <span class="event-reveal-sub">${def.desc(def, null, null).replace(/<[^>]+>/g, '')}</span>
+                <span class="event-reveal-link">点击看大图 ↗</span>
+              </div>`;
+            }
+            if (it.kind === 'remove') {
+              const def = AD.Data.getCardDef(it.card);
+              return `<div class="event-reveal-chip" data-ev-rev="${idx}" style="border-color:#c084fc;">
+                <span style="color:#d8b4fe; font-weight:900;">✕ 移除卡牌：${def.displayName}</span>
+                <span class="event-reveal-link">点击查看 ↗</span>
+              </div>`;
+            }
+            if (it.kind === 'relic') {
+              return `<div class="event-reveal-chip" data-ev-rev="${idx}" style="border-color:${it.relic.color};">
+                <span style="color:${it.relic.color}; font-weight:900;">◈ 获得遗物：${it.relic.name}</span>
+                <span class="event-reveal-sub">${it.relic.desc}</span>
+                <span class="event-reveal-link">点击看遗物 ↗</span>
+              </div>`;
+            }
+            if (it.kind === 'potion') {
+              return `<div class="event-reveal-chip" data-ev-rev="${idx}" style="border-color:${it.potion.color};">
+                <span style="color:${it.potion.color}; font-weight:900;">🧪 获得合剂：${it.potion.name}</span>
+                <span class="event-reveal-sub">${it.potion.desc}</span>
+                <span class="event-reveal-link">点击查看 ↗</span>
+              </div>`;
+            }
+            return '';
+          }).join('');
+          previewHtml = `<div class="event-reveal-strip">${cardsRow}</div>`;
+        }
         actionHtml = `
           <div class="event-story" style="border-color:#34d399; color:#a7f3d0;">${ev.resolvedText}</div>
+          ${previewHtml}
           <button class="btn-primary" id="btn-event-leave">继续星际航行 →</button>
         `;
       } else {
@@ -1802,6 +1923,12 @@
 
       this.screenRoot.querySelectorAll('[data-choice]').forEach(el => {
         el.onclick = () => AD.Game.chooseEventOption(parseInt(el.dataset.choice, 10));
+      });
+      this.screenRoot.querySelectorAll('[data-ev-rev]').forEach(el => {
+        el.onclick = () => {
+          const item = (ev.revealedItems || [])[parseInt(el.dataset.evRev, 10)];
+          if (item) this.openLootShowcase([item]);
+        };
       });
       const leave = this.screenRoot.querySelector('#btn-event-leave');
       if (leave) leave.onclick = () => AD.Game.leaveEvent();
@@ -1908,6 +2035,7 @@
           <div style="text-align:center; font-size:12px; color:#34d399; padding:5px 10px; border-radius:10px; background:rgba(52,211,153,0.1); border:1px solid rgba(52,211,153,0.3);">
             💾 你的航行进度已实时自动保存（独立账号隔离）
           </div>
+          ${AD.Game.screen === 'combat' && AD.Game.combatStartSnapshot ? `<button class="btn-secondary" id="mm-restart-combat" style="border-color:rgba(56,189,248,0.68); color:#7dd3fc; background:rgba(14,38,74,0.85);">↺ 重开本关（第 1 回合 · 牌序不变）</button>` : ''}
           <button class="btn-secondary" id="mm-account">🪪 指挥官档案 / 换号 / 同步</button>
           <button class="btn-secondary" id="mm-lb" style="border-color:rgba(250,204,21,0.5); color:#fde047;">🏆 好友 / 荣耀排行榜</button>
           <button class="btn-secondary" id="mm-comp">📚 星渊全图鉴</button>
@@ -1928,6 +2056,8 @@
         </div>
       `;
       this._showModal('战术菜单', bodyHtml);
+      const mmRestart = this.modalRoot.querySelector('#mm-restart-combat');
+      if (mmRestart) mmRestart.onclick = () => { this.closeModal(); this.openRestartCombatConfirmModal(); };
       this.modalRoot.querySelector('#mm-account').onclick = () => { this.closeModal(); this.openAccountModal('profile'); };
       this.modalRoot.querySelector('#mm-lb').onclick = () => { this.closeModal(); this.openLeaderboardModal(); };
       this.modalRoot.querySelector('#mm-comp').onclick = () => { this.closeModal(); this.openCompendiumModal(); };
@@ -1956,6 +2086,175 @@
       };
       this.modalRoot.querySelector('#mm-share').onclick = () => { this.closeModal(); this.shareGame(); };
       this.modalRoot.querySelector('#mm-home').onclick = () => { this.closeModal(); this._clearSelection(); AD.Game.returnToTitle(); };
+    }
+
+    openRestartCombatConfirmModal() {
+      if (!AD.Game.canRestartCurrentCombat()) {
+        this.showToast('当前回合正在演算动画，请稍候片刻再重开', 1800);
+        return;
+      }
+      this.modalState = { type: 'confirm_restart' };
+      const bodyHtml = `
+        <div style="display:flex; flex-direction:column; align-items:center; gap:14px; text-align:center; max-width:390px;">
+          <div style="font-size:14.5px; line-height:1.7; color:#e2e8f0;">
+            确认触发 <strong style="color:#38bdf8">↺ 时空回溯 · 重开本关</strong> 吗？<br>
+            <span style="font-size:12.5px; color:#94a3b8;">
+              · 生命值、战术合剂与大招充能将精准回滚至进关前<br>
+              · 敌舰阵容、初始手牌与抽牌堆顺序<strong>保持完全不变</strong>
+            </span>
+          </div>
+          <div style="display:flex; gap:12px; flex-wrap:wrap; justify-content:center;">
+            <button class="btn-secondary" id="btn-rc-cancel" style="padding:10px 20px;">继续当前战局</button>
+            <button class="btn-primary" id="btn-rc-ok" style="padding:10px 22px;">↺ 确认重开本关</button>
+          </div>
+        </div>
+      `;
+      this._showModal('↺ 重开本场战斗', bodyHtml);
+      this.modalRoot.querySelector('#btn-rc-cancel').onclick = () => this.closeModal();
+      this.modalRoot.querySelector('#btn-rc-ok').onclick = () => {
+        this.closeModal();
+        this._clearSelection();
+        AD.Game.restartCurrentCombat();
+      };
+    }
+
+    openUnclaimedRewardGuardModal(missingList, onProceed, actionLabel = '离开此界面') {
+      this.modalState = { type: 'confirm_unclaimed' };
+      const itemsHtml = missingList.map(m => `<li style="margin:4px 0; color:#fde047; font-weight:800;">${m}</li>`).join('');
+      const bodyHtml = `
+        <div style="display:flex; flex-direction:column; align-items:center; gap:14px; text-align:center; max-width:410px;">
+          <div style="font-size:15px; font-weight:900; color:#fb7185;">⚠ 还有战利品尚未领取！</div>
+          <div style="font-size:13.5px; line-height:1.6; color:#e2e8f0;">
+            一旦${actionLabel}将<strong>无法返回</strong>本奖励页，你当前尚未领取：
+          </div>
+          <ul style="list-style:none; padding:10px 14px; margin:0; width:100%; text-align:left; border-radius:12px; background:rgba(15,23,42,0.88); border:1px solid rgba(250,204,21,0.42); font-size:13px;">
+            ${itemsHtml}
+          </ul>
+          <div style="display:flex; gap:12px; flex-wrap:wrap; justify-content:center; width:100%;">
+            <button class="btn-continue" id="btn-ug-back" style="padding:10px 22px; flex:1; min-width:140px;">↩ 返回继续领取</button>
+            <button class="btn-secondary" id="btn-ug-leave" style="padding:10px 16px; border-color:rgba(244,63,94,0.5); color:#fda4af;">确认放弃并离开</button>
+          </div>
+        </div>
+      `;
+      this._showModal('确认离开奖励页', bodyHtml);
+      this.modalRoot.querySelector('#btn-ug-back').onclick = () => this.closeModal();
+      this.modalRoot.querySelector('#btn-ug-leave').onclick = () => {
+        this.closeModal();
+        if (onProceed) onProceed();
+      };
+    }
+
+    // === CINEMATIC LOOT / CARD UPGRADE / RELIC SHOWCASE OVERLAY ===
+    openLootShowcase(items) {
+      if (!this.showcaseRoot || !items || !items.length) return;
+      this._showcaseOpenAt = Date.now();
+      this._showcaseActive = true;
+
+      const rarityText = { starter: '初始', common: '普通', uncommon: '罕见', rare: '稀有', boss: '传奇 Boss 遗物' };
+      const headline = items.length === 1
+        ? (items[0].badge || '✦ 战利品揭晓')
+        : (items.every(x => x.kind === 'upgrade') ? `⚡ 随机超频强化（共 ${items.length} 张卡牌）` : `✦ 收获揭晓（共 ${items.length} 项）`);
+
+      const entriesHtml = items.map((it, idx) => {
+        const delay = (idx * 0.12).toFixed(2);
+        if (it.kind === 'upgrade') {
+          const defAfter = AD.Data.getCardDef(it.afterCard);
+          return `
+            <div class="showcase-entry showcase-upgrade-entry" style="animation-delay:${delay}s;">
+              <div class="showcase-entry-tag" style="color:#4ade80;">⚡ ${it.badge || '卡牌超频强化'} · ${defAfter.displayName}</div>
+              <div class="showcase-upgrade-pair">
+                <div class="showcase-card-col before">
+                  <div class="showcase-col-label">强化前</div>
+                  ${this.renderCardHTML(it.beforeCard)}
+                </div>
+                <div class="showcase-arrow">
+                  <div class="showcase-arrow-bolt">⚡</div>
+                  <div class="showcase-arrow-glyph">➜</div>
+                  <div class="showcase-arrow-text">超频升级</div>
+                </div>
+                <div class="showcase-card-col after">
+                  <div class="showcase-col-label" style="color:#4ade80;">强化后 +</div>
+                  ${this.renderCardHTML(it.afterCard)}
+                </div>
+              </div>
+            </div>
+          `;
+        }
+        if (it.kind === 'card' || it.kind === 'remove') {
+          const isRem = it.kind === 'remove';
+          const def = AD.Data.getCardDef(it.card);
+          return `
+            <div class="showcase-entry ${isRem ? 'showcase-remove-entry' : ''}" style="animation-delay:${delay}s;">
+              <div class="showcase-entry-tag" style="color:${isRem ? '#d8b4fe' : '#7dd3fc'};">${isRem ? '✕' : '✦'} ${it.badge || (isRem ? '已移除卡牌' : '获得卡牌')} · ${def.displayName}</div>
+              <div class="showcase-single-card">${this.renderCardHTML(it.card)}</div>
+            </div>
+          `;
+        }
+        if (it.kind === 'relic' && it.relic) {
+          const r = it.relic;
+          return `
+            <div class="showcase-entry" style="animation-delay:${delay}s;">
+              <div class="showcase-entry-tag" style="color:${r.color};">◈ ${it.badge || '获得星际遗物'}</div>
+              <div class="showcase-relic-card" style="--rel-col:${r.color};">
+                <div class="showcase-relic-halo">
+                  <div class="showcase-relic-ring"></div>
+                  <div class="showcase-relic-svg" style="color:${r.color};">${AD.Art.relicSvg(r.icon)}</div>
+                </div>
+                <div class="showcase-relic-rarity" style="color:${r.color};">${rarityText[r.rarity] || '星际遗物'}</div>
+                <div class="showcase-relic-title" style="color:${r.color};">${r.name}</div>
+                <div class="showcase-relic-desc">${r.desc}</div>
+              </div>
+            </div>
+          `;
+        }
+        if (it.kind === 'potion' && it.potion) {
+          const p = it.potion;
+          return `
+            <div class="showcase-entry" style="animation-delay:${delay}s;">
+              <div class="showcase-entry-tag" style="color:${p.color};">🧪 ${it.badge || '获得战术合剂'}</div>
+              <div class="showcase-relic-card" style="--rel-col:${p.color};">
+                <div class="showcase-relic-halo">
+                  <div class="showcase-relic-ring"></div>
+                  <div class="showcase-relic-svg" style="color:${p.color};">${AD.Art.potionSvg(p.icon)}</div>
+                </div>
+                <div class="showcase-relic-rarity" style="color:${p.color};">战术合剂 · 已装填顶部挂槽</div>
+                <div class="showcase-relic-title" style="color:${p.color};">${p.name}</div>
+                <div class="showcase-relic-desc">${p.desc}</div>
+              </div>
+            </div>
+          `;
+        }
+        return '';
+      }).join('');
+
+      this.showcaseRoot.innerHTML = `
+        <div class="showcase-stage">
+          <div class="showcase-kicker">TACTICAL ACQUISITION</div>
+          <div class="showcase-title">${headline}</div>
+          <div class="showcase-grid">${entriesHtml}</div>
+          <button class="btn-primary showcase-confirm-btn" id="btn-showcase-ok">✦ 知道了 · 收下</button>
+          <div class="showcase-hint">点击按钮、按 Enter / Esc 或点击空白处关闭</div>
+        </div>
+      `;
+      this.showcaseRoot.classList.remove('hidden');
+      this._attachCardKeywordHover(this.showcaseRoot);
+
+      const closeSafe = () => {
+        if (Date.now() - this._showcaseOpenAt < 320) return;
+        this.closeLootShowcase();
+      };
+      this.showcaseRoot.querySelector('#btn-showcase-ok').onclick = closeSafe;
+      this.showcaseRoot.onclick = (e) => {
+        if (e.target === this.showcaseRoot) closeSafe();
+      };
+    }
+
+    closeLootShowcase() {
+      if (!this.showcaseRoot) return;
+      this._showcaseActive = false;
+      this.hideTooltip();
+      this.showcaseRoot.classList.add('hidden');
+      this.showcaseRoot.innerHTML = '';
     }
 
     openNewGameConfirmModal(saved) {
